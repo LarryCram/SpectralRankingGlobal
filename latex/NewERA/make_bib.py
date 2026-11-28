@@ -3,9 +3,9 @@ make_bib.py — write references.bib holding only the entries cited by main.tex.
 
 Reads the Zotero master library (../MyLibrary.bib, Better BibTeX or Better BibLaTeX export),
 keeps the keys cited in main.aux, and maps BibLaTeX field names to the BibTeX names that
-Frontiers-Harvard.bst reads (journaltitle -> journal, date -> year, location -> address,
-institution -> school for theses). Frontiers asks for the .bib file to be uploaded with the
-manuscript; this keeps it small.
+oup-abbrvnat.bst reads (journaltitle -> journal, date -> year, location -> address,
+institution -> school for theses). Keeps the .bib uploaded with the
+manuscript small.
 
 Build:  pdflatex main && python make_bib.py && bibtex main && pdflatex main && pdflatex main
 """

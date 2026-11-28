@@ -20,12 +20,13 @@ Figure~\ref{fig:facet08} shows the form in which the emulation presents its resu
 
 The lower panels show the four-digit groups to which OpenAlex subfields map, with each institution placed at its rank in the division, so that a vertical line follows one institution down the figure. In the three largest groups, the group $v$ of an Australian unit differs from its division $v$ by a median factor of 1.1 to 1.2 and at most a factor of three, and in the smaller groups the world-wide scatter about the division curve is wider. Computer Software (0803) retained 101 institutions worldwide and one in Australia, so a four-digit UoE that ERA rated may have no counterpart in the emulation even when the division is well covered. The stars, which show $v$ computed with references to and from works outside the field, are discussed in Section~\ref{sec:res_sentinel}. Equivalent figures for all 22 divisions are given in the Supplementary Material.
 
-\begin{figure}[htbp]
+\begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_era2018_facet_08.pdf}
 \caption{Spectral influence $\log_{10} v$ against global rank for institutions in the emulated division Information and Computing Sciences (08, top) and its four-digit groups (below), ERA 2018 window 2011--2016. In every panel the horizontal axis is the institution's rank in the division, so the group panels show group $v$ at division rank and omit institutions not retained in the division. Grey: all retained institutions (line for the division, points for groups). Markers: Australian HEPs, coloured and shaped by their ERA 2018 rating for that code (open circles: unit not rated). Stars: $v$ of the same institution with the sentinel ($\varepsilon = 1$), joined to the baseline value by a vertical tick. Dashed line: world mean, $v = 1$. Labels give HEP codes.}
 \label{fig:facet08}
-\end{figure}
+\alttext{Five stacked panels plotting the logarithm of spectral influence against global rank. The top panel shows a falling curve for about 2,700 institutions in Information and Computing Sciences, with coloured markers for Australian universities; higher-rated units lie mostly towards the left. The four lower panels repeat this for the division\textquotesingle s four-digit groups, with stars showing values when references from outside the field are counted.}
+\end{figure*}
 
 \subsection{Agreement with ERA ratings}
 
@@ -35,21 +36,23 @@ Pooling percentile ranks within divisions gives $r_s = 0.53$ over 256 UoEs in ci
 
 Figure~\ref{fig:divisions} sets six divisions side by side on a common scale: the two citation disciplines with the highest and lowest agreement among the larger divisions (Biological Sciences, 0.80; Environmental Sciences, 0.33), the largest division (Medical and Health Sciences, 0.53), two peer review disciplines that differ in the same way (Economics, 0.70; Language, Communication and Culture, 0.33), and Law, where the network is too sparse to rank. The panels differ as much in where the Australian units sit on the curve as in the order of ratings along it. In Biological Sciences the Australian units occupy the upper and middle parts of a curve of about 3,000 institutions, and most units rated~5 rank above those rated~4. In Medical and Health Sciences the 39 units are spread from rank 470 to rank 5,000 of 7,400, and units rated 4 and 5 are interleaved through the middle of the curve. In Environmental Sciences 70\% of the Australian units lie above the world mean, but units rated 3, 4 and 5 are interleaved along the whole range. In Economics all but one of the Australian units lie below the world mean, yet the ratings are well ordered: the eight highest-ranked units were rated 4 or 5, and of the 15 below them only one was rated~5 and none~4. In Law the five matched units lie in the steep tail of a curve of 52 institutions.
 
-\begin{figure}[htbp]
+\begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_era2018_divisions.pdf}
 \caption{Spectral influence $\log_{10} v$ against global rank by $v$ in six emulated two-digit divisions, on a common vertical scale; each horizontal axis is truncated just beyond the lowest-ranked Australian HEP. Symbols as in Figure~\ref{fig:facet08}. Group of Eight universities are labelled, with a dotted guide to the baseline marker. $N_I$: institutions retained worldwide.}
 \label{fig:divisions}
-\end{figure}
+\alttext{Six panels, one per division, each plotting the logarithm of spectral influence against global rank as a grey curve, with coloured markers for Australian universities by ERA rating and labels for Group of Eight universities. Ratings are well ordered along the curve in Biological Sciences and Economics, interleaved in Environmental Sciences and Medical and Health Sciences, and Law has only a short, steep curve.}
+\end{figure*}
 
 Figure~\ref{fig:v_by_rating} pools the matched two-digit UoEs. In citation disciplines the median $\log_{10} v$ rises monotonically with the rating, from $-0.44$ at rating~1 to $0.08$ at rating~5. In peer review disciplines the medians also rise with the rating, from $-0.45$ to $0.00$, but the spread within each rating is wider. Of the ten UoEs with $v$ below a third of the world mean that were nevertheless rated 4 or 5, five were in Law, where the network is too sparse to rank.
 
-\begin{figure}[htbp]
+\begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_era2018_v_by_rating.pdf}
 \caption{Spectral influence $\log_{10} v$ of matched two-digit UoEs by ERA 2018 rating, for disciplines assessed by citation analysis (left) and peer review (right). Points are jittered horizontally; bars mark medians. The dashed line marks the world mean, $v = 1$. Mixed divisions (01, 10) are omitted.}
 \label{fig:v_by_rating}
-\end{figure}
+\alttext{Two strip plots of the logarithm of spectral influence by ERA rating from 1 to 5, for citation-analysis and peer-review disciplines. Medians rise with the rating in both panels, from about minus 0.45 at rating 1 to about zero at rating 5, with wider spread in the peer-review panel.}
+\end{figure*}
 
 \subsection{Calibration against world standard}
 

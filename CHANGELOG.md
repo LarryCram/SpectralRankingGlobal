@@ -4,6 +4,22 @@ Historical record of major recodes, incidents, and bug fixes. For current pipeli
 status and how to run things, see `CLAUDE.md`. For folder structure, schemas, and
 design/parameter reference, see `REFERENCE.md`.
 
+## 2026-11-29 — NewERA retargeted to Research Evaluation; Antigravity clone retired
+
+- **NewERA → Research Evaluation (OUP)**:
+  - Frontiers class, bst, logos and the template zip were removed. The paper now uses
+    `oup-authoring-template.cls` + `oup-abbrvnat.bst` with `[namedate,numsec,webpdf,modern,large]`.
+    `namedate` is needed for author–date citations.
+  - The layout is two-column, so the three figures and the division table are now full-width floats.
+    The table writer in `era2018_analysis.py` was changed to match.
+  - The journal uses double-anonymised review. `main_blind.tex` builds the anonymised copy and
+    `title_page.tex` the separate title page.
+  - The abstract was cut to 250 words (from 317). The committee sentence was dropped.
+  - Added alt text to each figure, plus data availability, conflicts of interest and generative-AI
+    statements.
+- **Antigravity clone retired**: `~/Projects_Antigravity/SpectralRankingGlobal` was renamed `_RETIRED`.
+  The ERA 2018 Journal List now lives in `data/`.
+
 ## 2026-11-28 — Full rebuild on Oct26; config switched; Scopus linking
 
 - **config.yaml → Oct26** in this checkout (jul26 kept for comparisons). Full rerun order executed

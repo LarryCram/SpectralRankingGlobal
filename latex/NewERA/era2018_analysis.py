@@ -222,7 +222,7 @@ def main():
     pd.DataFrame(recs).to_csv(tables / "era2018_division_agreement.csv", index=False)
     num["division"] = recs
 
-    (tables / "tab_era2018_divisions.tex").write_text(r"""\begin{table}[htbp]
+    (tables / "tab_era2018_divisions.tex").write_text(r"""\begin{table*}[!t]
 \centering
 \scriptsize
 \caption{ERA 2018 testbed by two-digit FoR 2008 division. Mode is the ERA 2018 evaluation method
@@ -241,7 +241,7 @@ FoR & Division & Mode & Rated & Matched & $N_S$ & $N_I$ & Gap & $v \ge 1$ (\%) &
 """ + "\n".join(rows) + r"""
 \bottomrule
 \end{tabular}}
-\end{table}
+\end{table*}
 """)
 
     # ── Pooled agreement by level x mode ────────────────────────────────────
