@@ -58,7 +58,7 @@ ERA_YEAR_MIN = 2011
 ERA_YEAR_MAX = 2011 + 5  # 2016 (6 years inclusive)
 ERA_TAU_U = 50.0 / 6.0    # 50 weighted works over 6 years (ERA Low Volume Threshold)
 ERA_TAU_S = 10.0         # 60 weighted works over 6 years (baseline source threshold)
-ERA_JOURNAL_XLSX = Path("/home/lc/Projects_Antigravity/SmallProjects/data_persisted/ERA 2018 Journal List.xlsx")
+ERA_JOURNAL_XLSX = Path(__file__).resolve().parent.parent / "data" / "ERA 2018 Journal List.xlsx"
 ERA_WHITELIST_TAU = 1.0  # Multidisciplinary journal threshold
 
 

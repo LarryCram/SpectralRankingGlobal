@@ -6,7 +6,7 @@ tables) see `REFERENCE.md`. For dated incidents, recodes, and bug-fix history se
 `CHANGELOG.md`.
 
 ## Project root
-`/home/lc/Projects_Antigravity/SpectralRankingGlobal`
+`/home/lc/Projects/SpectralRankingGlobal` (the old `~/Projects_Antigravity/SpectralRankingGlobal` clone is retired — do not read, run or build there)
 
 ## Purpose
 Generalised spectral ranking of sources and institutions across all fields.

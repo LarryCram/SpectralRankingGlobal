@@ -99,7 +99,7 @@ def main():
     root = Path(__file__).parent.parent
     sys.path.insert(0, str(root))
     from util import load_config
-    era_xlsx = Path("/home/lc/Projects_Antigravity/SmallProjects/data_persisted/ERA 2018 Journal List.xlsx")
+    era_xlsx = root / "data" / "ERA 2018 Journal List.xlsx"
     sources_pq = load_config().openalex / "sources.parquet"
     out_pq = root / "data" / "md_journal_whitelist.parquet"
 

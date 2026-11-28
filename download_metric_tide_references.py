@@ -256,9 +256,9 @@ def export_data(parsed_records):
         f.write(f"**Target Reports:** W2163887529 (Report), W2588841625 (SAGE Book), W2757973397 (Literature Review)\n\n")
         
         f.write("### Data Export Files\n")
-        f.write("- **CSV Spreadsheet:** [`metric_tide_referencing_works.csv`](file:///home/lc/Projects_Antigravity/SpectralRankingGlobal/data/metric_tide/metric_tide_referencing_works.csv)\n")
-        f.write("- **Full JSON Dataset:** [`metric_tide_referencing_works.json`](file:///home/lc/Projects_Antigravity/SpectralRankingGlobal/data/metric_tide/metric_tide_referencing_works.json)\n")
-        f.write("- **BibTeX Citations:** [`metric_tide_referencing_works.bib`](file:///home/lc/Projects_Antigravity/SpectralRankingGlobal/data/metric_tide/metric_tide_referencing_works.bib)\n\n")
+        f.write("- **CSV Spreadsheet:** [`metric_tide_referencing_works.csv`](file:///home/lc/Projects/SpectralRankingGlobal/data/metric_tide/metric_tide_referencing_works.csv)\n")
+        f.write("- **Full JSON Dataset:** [`metric_tide_referencing_works.json`](file:///home/lc/Projects/SpectralRankingGlobal/data/metric_tide/metric_tide_referencing_works.json)\n")
+        f.write("- **BibTeX Citations:** [`metric_tide_referencing_works.bib`](file:///home/lc/Projects/SpectralRankingGlobal/data/metric_tide/metric_tide_referencing_works.bib)\n\n")
         
         f.write("## 1. Top 50 Most-Cited Referencing Publications\n\n")
         f.write("| # | Year | Citations | Title | First Author | Venue | Links |\n")

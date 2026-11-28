@@ -52,7 +52,7 @@ This is intentional: `**/MyLibrary.bib` is listed in `.gitignore` because it is 
 You have two options (both are valid):
 
 1. **Option A (Instant Bootstrap via copy)**:
-   Copy `MyLibrary.bib` directly from the Linux workstation (`/home/lc/Projects_Antigravity/SpectralRankingGlobal/latex/MyLibrary.bib`) into `<repo_root>\latex\MyLibrary.bib` via network share, Dropbox, USB drive, or SCP/SFTP. This immediately unblocks compilation.
+   Copy `MyLibrary.bib` directly from the Linux workstation (`/home/lc/Projects/SpectralRankingGlobal/latex/MyLibrary.bib`) into `<repo_root>\latex\MyLibrary.bib` via network share, Dropbox, USB drive, or SCP/SFTP. This immediately unblocks compilation.
 
 2. **Option B (Zotero Live Sync — Recommended for authoring)**:
    Configure Zotero with Better BibTeX to automatically export and keep `latex/MyLibrary.bib` up to date (see Section 3).

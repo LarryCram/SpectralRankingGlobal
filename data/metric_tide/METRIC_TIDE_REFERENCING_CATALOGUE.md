@@ -6,9 +6,9 @@
 **Target Reports:** W2163887529 (Report), W2588841625 (SAGE Book), W2757973397 (Literature Review)
 
 ### Data Export Files
-- **CSV Spreadsheet:** [`metric_tide_referencing_works.csv`](file:///home/lc/Projects_Antigravity/SpectralRankingGlobal/data/metric_tide/metric_tide_referencing_works.csv)
-- **Full JSON Dataset:** [`metric_tide_referencing_works.json`](file:///home/lc/Projects_Antigravity/SpectralRankingGlobal/data/metric_tide/metric_tide_referencing_works.json)
-- **BibTeX Citations:** [`metric_tide_referencing_works.bib`](file:///home/lc/Projects_Antigravity/SpectralRankingGlobal/data/metric_tide/metric_tide_referencing_works.bib)
+- **CSV Spreadsheet:** [`metric_tide_referencing_works.csv`](file:///home/lc/Projects/SpectralRankingGlobal/data/metric_tide/metric_tide_referencing_works.csv)
+- **Full JSON Dataset:** [`metric_tide_referencing_works.json`](file:///home/lc/Projects/SpectralRankingGlobal/data/metric_tide/metric_tide_referencing_works.json)
+- **BibTeX Citations:** [`metric_tide_referencing_works.bib`](file:///home/lc/Projects/SpectralRankingGlobal/data/metric_tide/metric_tide_referencing_works.bib)
 
 ## 1. Top 50 Most-Cited Referencing Publications
 
