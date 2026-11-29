@@ -18,7 +18,7 @@ rationale.
 Always use `.venv/bin/python` and `.venv/bin/pip`. Never invoke bare `python` or `pip`.
 
 ## Testing
-`.venv/bin/pytest` (525 tests).
+`.venv/bin/pytest` (521 tests).
 
 ## Machine-specific config
 `config.yaml` (gitignored) — keys: `PROJECT_ROOT`, `WORKING`, `OPENALEX`, `XPAC`.
@@ -92,8 +92,10 @@ system" section for how staleness is now caught automatically instead of silentl
   ✅ `researchers/scopus_link.py`: Stanford person → Scopus author ID → OpenAlex author ID via ≥2
   shared DOIs; 340,842/347,131 linked (2026-11-29). Raw responses in `SCOPUS_CACHE_DIR/raw_api/`.
   pybliometrics (`researchers/scopus_pyb.py`) uses the cache shared with arc_grants/SmallProjects
-  (`SCOPUS_CACHE_DIR/Scopus/…`). 🔄 `scopus_doi_sets.py` + `scopus_work_graph.py`: full-profile DOI
-  sets vs OA clusters, arc_grants work graph, ORCID and Stanford-anchor checks. See REFERENCE.md.
+  (`SCOPUS_CACHE_DIR/Scopus/…`). `scopus_doi_sets.py` (sample: full Scopus profiles vs OA clusters) and
+  `scopus_checks.py` (Stanford-anchor and ORCID checks); the arc_grants work graph was tried and dropped.
+  🔄 `scopus_profiles.py`: full Scopus DOI lists (+ titles) for links that are not high-reliability
+  (214,088 profiles; ~5.5 requests/s is this key's real ceiling, not 9). See REFERENCE.md.
   Author Search quota 100k/week; Scopus Search reports none. Run long Scopus jobs with
   `systemd-run --user` and a MemoryMax.
 
@@ -137,7 +139,8 @@ auto-skips whatever is already fresh):
 .venv/bin/python researchers/compare_stanford.py
 .venv/bin/python researchers/scopus_link.py            # Scopus linking (API; cached)
 .venv/bin/python researchers/scopus_doi_sets.py        # sample: full DOI sets (API; cached)
-.venv/bin/python researchers/scopus_work_graph.py
+.venv/bin/python researchers/scopus_checks.py         # Stanford-anchor check on the sample
+.venv/bin/python researchers/scopus_profiles.py --skip-high-reliability --workers 8 --rate 5.5   # API, ~10 h
 ```
 Append `--yes`/`-y` to any of them to skip the confirmation prompt on an expensive stale
 rebuild (safe for unattended/background runs). Run `.venv/bin/python

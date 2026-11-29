@@ -44,7 +44,17 @@ design/parameter reference, see `REFERENCE.md`.
 - **pybliometrics** (`researchers/scopus_pyb.py`): the user had asked for pybliometrics on 2026-11-28 and
   a home-made client was written instead; pybliometrics now set up on the shared arc_grants/SmallProjects
   cache, with complete Author Search results converted (19,349 queries) and all APIs capped at 6/s.
-- **Scopus DOI sets / work graph** started (`scopus_doi_sets.py`, `scopus_work_graph.py`), 500-person sample.
+- **Scopus DOI sets** (`scopus_doi_sets.py`, 498-person stratified sample): full profiles reproduce
+  Stanford's np (median 1.03×); 1% of random links point to another Scopus person (common Chinese names).
+  Against the persons' ORCID works lists, OA-only papers are ~9% the person's. The arc_grants **work
+  graph was tried and dropped** (`scopus_work_graph.py` removed): it called most disputed papers the
+  person's (24–37% accuracy vs 91% for trusting the Scopus profile). Anchor and ORCID helpers kept in
+  `scopus_checks.py`. Bug fixed on the way: Scopus Author Search gives ORCIDs as "[0000-…]".
+- **Full Scopus profiles** (`scopus_profiles.py`): first run (6/s, 4 workers) fetched 109,000 profiles
+  without titles; restarted 2026-11-30 07:27 for the 214,088 profiles that are not high-reliability links,
+  with titles for those not yet fetched, at 5.5 requests/s / 8 workers. Rate probes: this key draws 429s at
+  ≥ 6/s with enough concurrency — the 9/s allowance did not hold; pybliometrics' throttle made thread-safe.
+  Bug on the way: `PUBYEAR > 999` returns no documents (15 empty cache files removed).
 - **NewERA**: ERA 2018 rating rules read from the Submission Guidelines (byline requirement for
   census-date staff; conference list without FoR codes since 2018); J / I / J+I normalisations reported.
 - **Scopus link stage C OOM** (31.7 GB pandas) killed the job and, via the VSCode cgroup, the IDE and an

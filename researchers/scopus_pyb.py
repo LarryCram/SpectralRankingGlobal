@@ -50,8 +50,10 @@ def cache_root() -> Path:
     return Path(_env()["SCOPUS_CACHE_DIR"])
 
 
-def init():
-    """Initialise pybliometrics with project credentials and project cache directories."""
+def init(max_rate: float | None = MAX_RATE):
+    """Initialise pybliometrics with project credentials and the shared cache. max_rate caps every Scopus
+    API at that many requests per second; None keeps pybliometrics' own limits (ScopusSearch 9/s,
+    AuthorSearch 2/s, AuthorRetrieval 3/s)."""
     import pybliometrics
     env = _env()
     root = cache_root()
@@ -71,13 +73,51 @@ def init():
         c.write(f)
     pybliometrics.scopus.init(config_path=cfg_path, keys=[env["sco_apikey"]],
                               inst_tokens=[env["sco_insttoken"]] if env.get("sco_insttoken") else None)
-    # keep every Scopus API below 6 requests per second (pybliometrics' default for search is 9)
+    _thread_safe_throttle(max_rate)
+    if max_rate is None:
+        return cfg_path
+    # cap every Scopus API at max_rate requests per second (pybliometrics' default for search is 9)
     from collections import deque
     from pybliometrics.utils import startup
     for api, d in startup._throttling_params.items():
-        if d.maxlen and d.maxlen > MAX_RATE:
-            startup._throttling_params[api] = deque(maxlen=MAX_RATE)
+        if d.maxlen and d.maxlen > max_rate:
+            startup._throttling_params[api] = deque(maxlen=max(1, int(-(-max_rate // 1))))
     return cfg_path
+
+
+_THROTTLE_PATCHED = False
+
+
+def _thread_safe_throttle(max_rate: int | None) -> None:
+    """pybliometrics' throttle (utils/get_content.py) is not thread-safe: every thread checks the
+    request log before any of them has appended to it, so 16 threads start 16 requests at once and
+    Scopus answers 429 (2026-11-29). This spaces the START of requests evenly at the API's rate —
+    pybliometrics' own RATELIMITS value, or max_rate when given — across all threads of the process."""
+    global _THROTTLE_PATCHED
+    if _THROTTLE_PATCHED:
+        return
+    import threading
+    import time as _t
+    import pybliometrics.superclasses.base as base
+    from pybliometrics.utils.constants import RATELIMITS
+    real = base.get_content
+    lock, nxt = threading.Lock(), {}
+
+    def get_content(url, api, params, **kw):
+        rate = RATELIMITS.get(api) or 0
+        if max_rate:
+            rate = min(rate, max_rate) if rate else max_rate
+        if rate:
+            with lock:
+                now = _t.monotonic()
+                t = max(now, nxt.get(api, 0.0))
+                nxt[api] = t + 1.0 / rate
+            if t > now:
+                _t.sleep(t - now)
+        return real(url, api, params, **kw)
+
+    base.get_content = get_content
+    _THROTTLE_PATCHED = True
 
 
 def author_search_dir() -> Path:

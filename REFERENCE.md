@@ -629,11 +629,45 @@ without credentials; all APIs capped at 6 requests/s). pybliometrics keys a sear
 Scopus Search pages of stage B were not. GET queries are limited to ~60 `DOI("…")` clauses (414/413
 beyond); the Scopus Search API also accepts POST (4,000 DOIs in one query), which pybliometrics does not use.
 
-### DOI-set comparison and work graph (`scopus_doi_sets.py`, `scopus_work_graph.py`) — in progress
-For a stratified sample (single / split / OA-large / OA-small / random), S = the person's full Scopus
-profile (cursor paging), O = DOIs of their OA cluster; S\O looked up in OA, O\S in Scopus (COMPLETE view,
-author ids). Disputed papers are judged with arc_grants' work graph (`src/oeuvre/work_graph.py`,
-`classify.py`): co-author (works < 50 authors), own-institution and venue links, connected components,
-core = component with most S∩O anchors; person / namesake / fits / unsure. Checked against ORCID
-(Scopus profile vs OA author) and against the Stanford record (profile papers vs Stanford's count).
+### DOI-set comparison and checks (`scopus_doi_sets.py`, `scopus_checks.py`)
+For a stratified sample (single / split / OA-large / OA-small / random, 498 persons, 2026-11-29),
+S = the person's full Scopus profile (pybliometrics, AU-ID, STANDARD view, cursor paging; 4 threads under
+the shared 6/s throttle), O = DOIs of their OA cluster; S\O looked up in OA, O\S in Scopus (DOI
+OR-queries, COMPLETE view for author ids). Findings:
+- **Stanford anchor** (`scopus_checks.py`): Stanford's np counts every Scopus document of the profile;
+  our profiles hold a median 1.03× np (IQR 1.00–1.08) and start in Stanford's first year. 37/498 links
+  are "bizarre" (ratio outside 0.67–1.5 or first year off > 3): 1% of random persons, 20% of the OA-large
+  stratum, almost all common Chinese names where linking chose another person.
+- **Per-paper truth from ORCID works lists** (persons whose Scopus profile has an ORCID and whose record
+  claims ≥ 60% of S∩O; 109 persons): only ~9% of O\S papers are claimed (articles alone ~10%) — OA
+  clusters hold mostly other people's papers; trusting the Scopus profile is 91% accurate on them.
+  S\O: 49% claimed (35% where OA gives the paper to another author id).
+- **Work graph dropped**: arc_grants' graph (co-author / own institution / venue links, components, S∩O
+  anchors) called most disputed papers the person's — 24–37% accuracy on O\S against 91% for the
+  Scopus profile; arc_grants itself defers to the trusted Scopus profile for doubtful works.
+- Scopus Search responses carry no X-RateLimit headers for this key + InstToken (no visible quota);
+  Author Search reports its weekly quota.
 
+### Full Scopus profiles (`scopus_profiles.py`)
+DOI (and title) lists of linked persons' Scopus profiles → `WORKING/researchers/scopus/profiles/part_*.parquet`
+(`au_id, eid, doi, year, subtype, title`; parts rebuilt from the cache on every run; the first run's parts,
+without titles and including high-reliability links, kept in `profiles/run1_parts/`).
+- **Which profiles**: `--skip-high-reliability` leaves out links with confidence 1, ≥ 8 of the sampled DOIs
+  shared, agreement with name matching, one OA profile, OA works 0.5–2× Stanford's np and not conflated
+  (121,182 persons): for them the full Scopus list adds ~4% of papers (5,000-person check), so the OA
+  author is used as it stands. 214,088 profiles remain.
+- **Queries**: cache first — arc_grants' full-record `AU-ID(x)`; then ours. Full STANDARD pages take
+  ~5.7 s / 200 records, so ours restrict `field` (`dc:identifier,prism:doi,prism:coverDate,subtype` +
+  `dc:title` since 2026-11-30; ~0.5 s per page). pybliometrics keys its cache on the query text alone and
+  treats the file as complete, so restricted fetches use their own query text and never overwrite the
+  full-record entries: `AU-ID(x) AND PUBYEAR > 1000` (no titles, first run) and `AU-ID(x) AND PUBYEAR > 1001`
+  (titles). `PUBYEAR > 999` returns nothing (4-digit years only). Results read from the raw entries
+  (pybliometrics' `.results` needs fields the restricted pages leave out).
+- **Rate**: pybliometrics' throttle is not thread-safe (threads all pass its check before any logs a
+  request); `scopus_pyb._thread_safe_throttle` spaces request starts evenly. Measured 2026-11-29/30:
+  9, 8 and 7 requests/s draw 429s within seconds; 6/s with 8 workers a 429 every few minutes; 5.5/s with
+  8 workers (or 6/s with 4 workers, which only reach ~4.5/s) none. A 429 pauses all workers (15 s, then
+  60 s, …). Titles do not slow the pages.
+- **Titles and missing DOIs** (6,813 full-record profiles): 7.1% of Scopus documents have no DOI (mostly
+  conference papers and older articles); title + year ±1 + author name matches 59% of them to OA works
+  (5% ambiguous), and 30% of documents whose DOI is not in OA — +4.4% of profile documents in all.

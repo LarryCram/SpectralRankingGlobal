@@ -36,7 +36,7 @@ share_in_S / share_in_O (how much of X's / Y's own output lies in S / O) are kep
 
 Outputs in WORKING/researchers/scopus/doi_sets/: persons.parquet (one row per person),
 dois.parquet (one row per DOI and side), s_only.parquet / o_only.parquet (the disputed DOIs with
-their class), s_only_authorships.parquet (name-agreeing OpenAlex authorships on S\O papers),
+their class), s_only_authorships.parquet (name-agreeing OpenAlex authorships on S\\O papers),
 others.parquet (X and Y identifiers with their overlap).
 Usage: .venv/bin/python researchers/scopus_doi_sets.py [--per-stratum 100] [--max-reverse 240]
 """
@@ -46,6 +46,7 @@ from __future__ import annotations
 import argparse
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import duckdb
@@ -88,24 +89,25 @@ def scopus_dois(au: str) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["eid", "doi", "cover_date"])
 
 
-def scopus_by_doi(dois: list[str]) -> pd.DataFrame:
-    """Scopus records for a list of DOIs, with author IDs and names (COMPLETE view)."""
+def _doi_chunk(chunk: list[str]) -> pd.DataFrame:
     from pybliometrics.scopus import ScopusSearch
-    out = []
-    for i in range(0, len(dois), DOIS_PER_QUERY):
-        chunk = [d for d in dois[i:i + DOIS_PER_QUERY] if '"' not in d]
-        if not chunk:
-            continue
-        q = " OR ".join(f'DOI("{d}")' for d in chunk)
-        try:
-            s = ScopusSearch(q, view="COMPLETE", subscriber=True)
-        except Exception as e:          # a malformed DOI breaks the whole OR-query: retry one by one
-            if len(chunk) == 1:
-                continue
-            out.append(scopus_by_doi_single(chunk))
-            continue
-        for r in (s.results or []):
-            out.append(pd.DataFrame([dict(doi=norm_doi(r.doi), au_ids=r.author_ids, au_names=r.author_names)]))
+    q = " OR ".join(f'DOI("{d}")' for d in chunk)
+    try:
+        s = ScopusSearch(q, view="COMPLETE", subscriber=True)
+    except Exception:                   # a malformed DOI breaks the whole OR-query: retry one by one
+        return scopus_by_doi_single(chunk) if len(chunk) > 1 else pd.DataFrame(columns=["doi", "au_ids", "au_names"])
+    return pd.DataFrame([dict(doi=norm_doi(r.doi), au_ids=r.author_ids, au_names=r.author_names)
+                         for r in (s.results or [])], columns=["doi", "au_ids", "au_names"])
+
+
+def scopus_by_doi(dois: list[str], workers: int = 1) -> pd.DataFrame:
+    """Scopus records for a list of DOIs, with author IDs and names (COMPLETE view). The API is the
+    bottleneck (one page is a network round trip), so chunks run in parallel threads; pybliometrics'
+    per-process throttle (capped at 6/s in scopus_pyb.init) is shared by the threads."""
+    chunks = [c for i in range(0, len(dois), DOIS_PER_QUERY)
+              if (c := [d for d in dois[i:i + DOIS_PER_QUERY] if '"' not in d])]
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        out = list(ex.map(_doi_chunk, chunks))
     return pd.concat(out, ignore_index=True) if out else pd.DataFrame(columns=["doi", "au_ids", "au_names"])
 
 
@@ -128,6 +130,7 @@ def main():
     ap.add_argument("--per-stratum", type=int, default=100)
     ap.add_argument("--max-reverse", type=int, default=240, help="O\\S DOIs looked up in Scopus per person")
     ap.add_argument("--seed", type=int, default=20261129)
+    ap.add_argument("--workers", type=int, default=4, help="parallel Scopus requests (shared 6/s throttle)")
     args = ap.parse_args()
     p = resolve_paths(args)
     out = p.out / "scopus" / "doi_sets"
@@ -140,12 +143,11 @@ def main():
     print(f"sample: {len(smp)} persons  {smp.stratum.value_counts().to_dict()}", flush=True)
 
     # ── S: full Scopus DOI sets ──────────────────────────────────────────────
-    S = []
-    for i, r in enumerate(smp.itertuples()):
-        d = scopus_dois(str(r.au_id)).assign(pid=r.pid)
-        S.append(d)
-        if (i + 1) % 100 == 0:
-            print(f"  S: {i+1}/{len(smp)}  [{time.time()-t0:.0f}s]", flush=True)
+    def _one(r):
+        return scopus_dois(str(r.au_id)).assign(pid=r.pid)
+    with ThreadPoolExecutor(max_workers=args.workers) as ex:
+        S = list(ex.map(_one, smp.itertuples()))
+    print(f"  S: {len(S)} profiles  [{time.time()-t0:.0f}s]", flush=True)
     S = pd.concat(S, ignore_index=True)
     S = S[S.doi.notna()].drop_duplicates(["pid", "doi"])
 
@@ -167,6 +169,7 @@ def main():
                                      OR lower(w.doi) IN (SELECT doi FROM _sd))""")
     O = con.execute("SELECT DISTINCT o.pid, d.doi FROM _ow o JOIN _wd d USING (work_idx)").fetchdf()
     O["doi"] = O.doi.map(norm_doi)
+    O = O[O.doi.notna()].drop_duplicates(["pid", "doi"])           # DOIs that do not normalise are dropped
     # authorships on the OpenAlex works of S\O
     so = S.merge(O, on=["pid", "doi"], how="left", indicator=True)
     so = so[so._merge == "left_only"][["pid", "doi"]]
@@ -194,7 +197,7 @@ def main():
     os_ = os_[os_._merge == "left_only"][["pid", "doi"]]
     os_ = os_.sample(frac=1, random_state=args.seed).groupby("pid").head(args.max_reverse)
     print(f"  O\\S DOIs to look up in Scopus: {len(os_):,}  [{time.time()-t0:.0f}s]", flush=True)
-    rec = scopus_by_doi(sorted(os_.doi.unique()))
+    rec = scopus_by_doi(sorted(os_.doi.unique()), workers=args.workers)
     rec = rec.drop_duplicates("doi")
     au_of = dict(zip(smp.pid, smp.au_id.astype(str)))
     recd = rec.set_index("doi")
