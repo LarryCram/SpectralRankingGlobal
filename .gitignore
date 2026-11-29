@@ -6,6 +6,7 @@ __pycache__/
 *.egg-info/
 .DS_Store
 .env
+*.zip
 
 # LaTeX build artifacts
 latex/**/*.aux

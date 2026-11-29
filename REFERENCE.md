@@ -598,3 +598,42 @@ Name-only (Stanford has no Scopus ID / ORCID). 347,131 persons (career ∪ singl
 Result (2026-11-28): 261,826 matched; 80.9% of the career table, 74.8% of the single-year table;
 hand audit of 100 random matches: 98 consistent, 2 unconfirmable common names. Keep DuckDB steps
 scalar-only (no `list()` aggregates over the person×name join): earlier versions OOM-ed/swapped.
+
+### Stanford → Scopus → OA linking (`scopus_link.py`)
+Stanford persons come from Scopus profiles, so the Scopus author id is recovered and confirmed by
+shared DOIs. Credentials and cache from `.env` (`sco_apikey`, `sco_insttoken`, `SCOPUS_CACHE_DIR`);
+rate ≤ 6 requests/s; long runs under `systemd-run --user … --property=MemoryMax=…` (an out-of-memory
+kill inside the VSCode cgroup takes the IDE down with it).
+- **A** Author Search, grouped `AFFIL(k) AND (name OR …)` queries, canonical over the whole person list
+  so the cache key is reproducible. Names are the name parser's plain ASCII forms (`bare()`: Gotzsche,
+  Dabrowski — not NFKD + ASCII-ignore, which deletes ø/ł/æ/ı/ð/œ); mis-encoded Stanford text is repaired
+  (`fix_text()`), an unrecoverable character becomes a `?` wildcard.
+- **B** Scopus Search `AU-ID(x)`: the 10 newest DOIs (+ the oldest) per candidate — enough to confirm a
+  link, not a full publication list.
+- **C** DOIs → OA works → authorships. A paper "carries the name" under the loose rule
+  (`names_agree_any_order`: extra given token, truncated first name, one-letter misspelling, swapped
+  order, dotted initials), with or without an OA author id; the OA profile is chosen on the strict rule.
+  Accepted when the best profile has ≥ 2 shared DOIs and the name is on ≥ half the DOIs found in OA;
+  every OA profile carrying the name is kept in `member_ids` (OA splits). Name-checked in 64 candidate
+  buckets (the unbucketed version needed 32 GB). `--resume` reuses A/B parquet; `--sample` writes `*_sample`.
+- **D** one candidate per person (Scopus document count closest to Stanford's).
+Result (2026-11-29): 340,842 / 347,131 linked (98.2%), 5,974 Scopus-only, 315 not found; agreement with
+name matching where both link 95.3%. 7% of all OA Oct26 authorships have no author id (OA's own raw data).
+
+### pybliometrics and the shared Scopus cache (`scopus_pyb.py`)
+pybliometrics uses the cache shared with arc_grants and SmallProjects, `SCOPUS_CACHE_DIR/Scopus/<api>/…`
+(the layout of arc_grants' `init_scopus()`; config written to `SCOPUS_CACHE_DIR/pybliometrics.cfg`
+without credentials; all APIs capped at 6 requests/s). pybliometrics keys a search cache file on
+`md5(query)` alone and treats it as the complete result set: only complete raw Author Search results
+(19,349 queries) were converted (`--convert-author`, verified with downloads blocked); the partial
+Scopus Search pages of stage B were not. GET queries are limited to ~60 `DOI("…")` clauses (414/413
+beyond); the Scopus Search API also accepts POST (4,000 DOIs in one query), which pybliometrics does not use.
+
+### DOI-set comparison and work graph (`scopus_doi_sets.py`, `scopus_work_graph.py`) — in progress
+For a stratified sample (single / split / OA-large / OA-small / random), S = the person's full Scopus
+profile (cursor paging), O = DOIs of their OA cluster; S\O looked up in OA, O\S in Scopus (COMPLETE view,
+author ids). Disputed papers are judged with arc_grants' work graph (`src/oeuvre/work_graph.py`,
+`classify.py`): co-author (works < 50 authors), own-institution and venue links, connected components,
+core = component with most S∩O anchors; person / namesake / fits / unsure. Checked against ORCID
+(Scopus profile vs OA author) and against the Stanford record (profile papers vs Stanford's count).
+

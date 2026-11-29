@@ -1,0 +1,41 @@
+\begin{table*}[!t]
+\centering
+\scriptsize
+\caption{ERA 2018 testbed by two-digit FoR 2008 division. Mode is the ERA 2018 evaluation method
+from the Discipline Matrix (mixed: four-digit groups within the division use different methods).
+Rated: units of evaluation (UoEs) rated 1--5 in ERA 2018. Matched: rated UoEs whose institution
+is retained in the emulated division. $N_S$, $N_I$: sources and institutions (worldwide) in the
+retained network. Gap: spectral gap $1-|\lambda_2|$. $v \ge 1$: percentage of matched UoEs at or
+above the world mean. $r_s$: Spearman correlation between $v$ and the ERA rating over matched
+UoEs, with bootstrap 95\% interval.}
+\label{tab:era_divisions}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llllrrrrrrl}
+\toprule
+FoR & Division & Mode & Rated & Matched & $N_S$ & $N_I$ & Gap & $v \ge 1$ (\%) & $r_s$ & 95\% CI \\
+\midrule
+01 & Mathematical Sciences & Mixed & 27 & 18 & 799 & 1,176 & 0.53 & 50 & 0.39 & [-0.04, 0.74] \\
+02 & Physical Sciences & Citation & 24 & 20 & 460 & 1,254 & 0.73 & 45 & 0.45 & [-0.01, 0.77] \\
+03 & Chemical Sciences & Citation & 29 & 25 & 575 & 1,646 & 0.77 & 52 & 0.14 & [-0.24, 0.52] \\
+04 & Earth Sciences & Citation & 19 & 16 & 378 & 576 & 0.67 & 94 & 0.15 & [-0.41, 0.67] \\
+05 & Environmental Sciences & Citation & 28 & 18 & 249 & 304 & 0.33 & 89 & 0.64 & [0.26, 0.87] \\
+06 & Biological Sciences & Citation & 32 & 29 & 1,335 & 1,554 & 0.70 & 24 & 0.45 & [0.05, 0.75] \\
+07 & Agricultural and Veterinary Sciences & Citation & 23 & 16 & 458 & 669 & 0.56 & 94 & 0.35 & [-0.25, 0.85] \\
+08 & Information and Computing Sciences & Peer review & 35 & 31 & 1,066 & 1,467 & 0.82 & 16 & 0.68 & [0.41, 0.86] \\
+09 & Engineering & Citation & 29 & 28 & 1,806 & 2,163 & 0.64 & 46 & 0.52 & [0.18, 0.76] \\
+10 & Technology & Mixed & 11 & 6 & 270 & 499 & 0.71 & 100 & -0.28 & [-1.00, 0.95] \\
+11 & Medical and Health Sciences & Citation & 39 & 37 & 3,295 & 3,941 & 0.82 & 16 & 0.55 & [0.22, 0.79] \\
+12 & Built Environment and Design & Peer review & 21 & 10 & 122 & 116 & 0.46 & 50 & 0.44 & [-0.29, 0.92] \\
+13 & Education & Peer review & 38 & 30 & 495 & 399 & 0.01 & 20 & 0.46 & [0.09, 0.74] \\
+14 & Economics & Peer review & 33 & 19 & 369 & 411 & 0.20 & 0 & 0.73 & [0.40, 0.91] \\
+15 & Commerce, Management, Tourism and Services & Peer review & 38 & 31 & 682 & 654 & 0.59 & 0 & 0.67 & [0.42, 0.84] \\
+16 & Studies in Human Society & Peer review & 38 & 28 & 742 & 518 & 0.63 & 4 & 0.42 & [0.01, 0.73] \\
+17 & Psychology and Cognitive Sciences & Citation & 30 & 26 & 865 & 857 & 0.79 & 8 & 0.60 & [0.28, 0.81] \\
+18 & Law and Legal Studies & Peer review & 29 & 7 & 64 & 53 & 0.46 & 29 & 0.16 & [-0.51, 0.89] \\
+19 & Studies in Creative Arts and Writing & Peer review & 35 & 1 & 30 & 13 & 0.10 & 0 & -- &  \\
+20 & Language, Communication and Culture & Peer review & 34 & 13 & 224 & 222 & 0.41 & 8 & 0.24 & [-0.40, 0.77] \\
+21 & History and Archaeology & Peer review & 27 & 9 & 95 & 89 & 0.73 & 22 & 0.46 & [-0.20, 0.88] \\
+22 & Philosophy and Religious Studies & Peer review & 23 & 7 & 175 & 167 & 0.13 & 43 & 0.58 & [-0.23, 0.92] \\
+\bottomrule
+\end{tabular}}
+\end{table*}

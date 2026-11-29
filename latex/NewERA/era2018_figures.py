@@ -51,21 +51,22 @@ plt.rcParams.update({
 # ─────────────────────────────────────────────────────────────────────────────
 # Data
 # ─────────────────────────────────────────────────────────────────────────────
-def _rank_file(working: Path, code: str, sentinel: bool) -> Path:
-    sub, lvl, pre = ("era2018_sentinel" if sentinel else "era2018",
-                     "division" if len(code) == 2 else "group",
-                     "div" if len(code) == 2 else "grp")
+def _rank_file(working: Path, code: str, sentinel: bool, sub: str = "era2018") -> Path:
+    """Ranking parquet of one unit; sub is the emulation folder (era2018, era2018_journal_only, ...),
+    and its sentinel run lives in sub + "_sentinel"."""
+    sub = sub + "_sentinel" if sentinel else sub
+    lvl, pre = ("division", "div") if len(code) == 2 else ("group", "grp")
     return working / sub / lvl / f"rankings_{pre}_{code}_{WINDOW}_{'sentinel' if sentinel else 'baseline'}.parquet"
 
 
-def unit_table(working: Path, code: str) -> pd.DataFrame | None:
+def unit_table(working: Path, code: str, sub: str = "era2018") -> pd.DataFrame | None:
     """Institutions retained in a unit: unit_idx, v, rank_v, v_sent (NaN if no sentinel run)."""
-    f = _rank_file(working, code, False)
+    f = _rank_file(working, code, False, sub)
     if not f.exists():
         return None
     d = pd.read_parquet(f, columns=["unit_idx", "unit_type", "v", "rank_v"])
     d = d[d.unit_type == "U"].drop(columns="unit_type")
-    fs = _rank_file(working, code, True)
+    fs = _rank_file(working, code, True, sub)
     if fs.exists():
         s = pd.read_parquet(fs, columns=["unit_idx", "unit_type", "v"])
         s = s[s.unit_type == "U"].rename(columns={"v": "v_sent"}).drop(columns="unit_type")
@@ -78,7 +79,8 @@ def unit_table(working: Path, code: str) -> pd.DataFrame | None:
 class Ctx:
     """Shared lookups: HEP keys, ratings, Go8, code titles."""
 
-    def __init__(self, working: Path, data_dir: Path, outcomes: pd.DataFrame, titles: dict):
+    def __init__(self, working: Path, data_dir: Path, outcomes: pd.DataFrame, titles: dict,
+                 sub: str = "era2018"):
         keys = pd.read_excel(data_dir / "HEP_concordances.xlsx", sheet_name="Keys")
         keys["inst"] = keys.institution_idx.astype(str).str.lstrip("I").astype("int64")
         self.hep_of = dict(zip(keys.inst, keys.HEP))
@@ -86,6 +88,7 @@ class Ctx:
         self.rating = {(h, c): int(e) for h, c, e in zip(outcomes.hep, outcomes.code, outcomes.era)}
         self.titles = titles
         self.working = working
+        self.sub = sub
 
     def au(self, d: pd.DataFrame, code: str) -> pd.DataFrame:
         a = d[d.unit_idx.isin(self.hep_of)].copy()
@@ -178,13 +181,17 @@ def _legend(fig, y: float, with_go8: bool = False):
 # ─────────────────────────────────────────────────────────────────────────────
 # Figures
 # ─────────────────────────────────────────────────────────────────────────────
+MIN_GROUP_INST = 50   # four-digit groups with fewer retained institutions are not drawn
+
+
 def _facet(ctx: Ctx, div: str, fig_w: float = 7.0, title: str | None = None):
-    d = unit_table(ctx.working, div)
+    d = unit_table(ctx.working, div, ctx.sub)
     if d is None:
         return None
     groups = sorted(p.name.split("_")[2] for p in
-                    (ctx.working / "era2018" / "group").glob(f"rankings_grp_{div}??_{WINDOW}_baseline.parquet"))
-    panels = [(div, d)] + [(g, unit_table(ctx.working, g)) for g in groups]
+                    (ctx.working / ctx.sub / "group").glob(f"rankings_grp_{div}??_{WINDOW}_baseline.parquet"))
+    panels = [(div, d)] + [(g, t) for g in groups
+                           if (t := unit_table(ctx.working, g, ctx.sub)) is not None and len(t) >= MIN_GROUP_INST]
     rank_div = dict(zip(d.unit_idx, d.rank_v))
     a_div = ctx.au(d, div)
     xmax = (a_div.rank_v.max() if len(a_div) else len(d)) * 1.06 + 20
@@ -252,7 +259,7 @@ def division_grid(ctx: Ctx, divisions: list[str], path: Path, ncol: int = 2, fig
     ax_w_pt = fig_w * 72 * 0.92 / ncol
     tiers = []
     for ax, div in zip(axes.flat, divisions):
-        d = unit_table(ctx.working, div).sort_values("rank_v")
+        d = unit_table(ctx.working, div, ctx.sub).sort_values("rank_v")
         a = ctx.au(d, div)
         xmax = min((a.rank_v.max() if len(a) else len(d)) * 1.08 + 20, len(d) * 1.02)
         ax.plot(d.rank_v, np.log10(d.v), color=WORLD, lw=1.4, zorder=2)

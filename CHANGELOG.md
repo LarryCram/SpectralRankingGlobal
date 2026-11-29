@@ -17,6 +17,40 @@ design/parameter reference, see `REFERENCE.md`.
   - The abstract was cut to 250 words (from 317). The committee sentence was dropped.
   - Added alt text to each figure, plus data availability, conflicts of interest and generative-AI
     statements.
+- **ERA 2018 journal-list-only emulation** (`run_era2018.py --method journal_only`, `fallback=False` in
+  `era_journal_assign.py`): only works in listed non-MD ERA journals (8.5M of 12.7M works, 22,637 sources),
+  no crosswalk fallback for MD/unlisted/conference works; → `WORKING/era2018_journal_only[_sentinel]/`.
+  NewERA now reports this as its primary emulation (530/677 two-digit UoEs matched; pooled r_s 0.55 CA,
+  0.50 PR); `era2018_analysis.py --era-subdir` defaults to it, figures read the chosen folder, facets
+  draw only groups with ≥50 institutions. Crosswalk/hybrid kept for the planned field-allocation section.
+- **Emulated ERA 2018 conference list** (`--method journal_conf`, `conference_codes()` in
+  `era_journal_assign.py`): the ARC conference list was confidential, so every OpenAlex conference /
+  book-series source that published ≥1 ERA-submitted conference paper (`data/era2018_submitted_conference_papers.parquet`,
+  from the Bibliometric_disparities reconciliation) is listed worldwide — 1,676 conferences + 76 book series.
+  Codes: up to 3 crosswalk groups with ≥20% of the source's output (book series at two digits). Now the
+  NewERA primary (536 two-digit / 948 four-digit UoEs; division 08 2,099 institutions, r_s 0.77).
+- **ERA 2012 and 2015 rounds** (`run_era2018.py --round {2012,2015}`, windows 2005–10 / 2008–13, 2018
+  journal+conference lists) → `WORKING/era{2012,2015}_journal_conf/`; per-round paper outputs in
+  `latex/NewERA/rounds/era{2012,2015}/`; `latex/NewERA/era_rounds.py` compares within and across rounds.
+- **Submitted-works units** (`analysis/era2018_submitted_units.py`, `data/era2018_submitted_works.parquet`):
+  Australian units re-scored on their ERA-submitted works with the world network fixed (institution
+  score is linear in its works; byline reconstruction exact to 1e-14).
+- **Scopus link reruns**: name queries now use the name parser's plain ASCII forms (the earlier NFKD +
+  ASCII-ignore deleted ø/ł/æ/ı and caused 870 of 1,166 "not in Scopus"); mis-encoded Stanford names
+  repaired; loose name evidence (hyphenated / truncated / misspelt / swapped names, dotted initials) and
+  null-author-id authorships counted towards acceptance; the old majority rule (> half the DOIs under the
+  linked profiles) rejected people OpenAlex splits across several ids. 324,793 → 340,842 linked
+  (Scopus-only 21,172 → 5,974; not found 1,166 → 315).
+- **pybliometrics** (`researchers/scopus_pyb.py`): the user had asked for pybliometrics on 2026-11-28 and
+  a home-made client was written instead; pybliometrics now set up on the shared arc_grants/SmallProjects
+  cache, with complete Author Search results converted (19,349 queries) and all APIs capped at 6/s.
+- **Scopus DOI sets / work graph** started (`scopus_doi_sets.py`, `scopus_work_graph.py`), 500-person sample.
+- **NewERA**: ERA 2018 rating rules read from the Submission Guidelines (byline requirement for
+  census-date staff; conference list without FoR codes since 2018); J / I / J+I normalisations reported.
+- **Scopus link stage C OOM** (31.7 GB pandas) killed the job and, via the VSCode cgroup, the IDE and an
+  ERA run: stage C now name-checks in 64 candidate buckets; `--resume` reuses stage A/B parquet; `--sample`
+  runs write `*_sample` files (a sample run had overwritten the full run's candidates/DOIs). Long jobs
+  now run under `systemd-run --user` with MemoryMax.
 - **Antigravity clone retired**: `~/Projects_Antigravity/SpectralRankingGlobal` was renamed `_RETIRED`.
   The ERA 2018 Journal List now lives in `data/`.
 

@@ -14,7 +14,19 @@ articles through the ERA 2018 Journal List, where each journal carries up to thr
                                    (in proportion to their subfield weights), or dropped at
                                    group level when the work has none there.
   other works    works in MD journals, unlisted journals and conference sources keep the
-                 crosswalk weights (subfield field_weight summed by group / division).
+                 crosswalk weights (subfield field_weight summed by group / division), unless
+                 fallback=False ("journal list only"), when they are left out of every unit.
+
+Conference list (method "journal_conf"): the ERA 2018 Conference List was supplied to institutions in
+confidence and is not public. It is emulated from the conference papers that Australian institutions
+actually submitted to ERA 2018 (data/era2018_submitted_conference_papers.parquet, matched to OpenAlex
+works): every OpenAlex conference or book-series source that published at least one submitted paper is
+treated as listed, for all works in it worldwide. Each such source is given up to three FoR codes, the
+crosswalk units holding at least `min_share` of its 2011-2016 output (always its largest), with equal
+shares, as the journal list does. A conference gets four-digit codes; a book series (e.g. LNCS), which
+collects many conferences, gets two-digit codes, so that at group level each paper is spread over its own
+crosswalk groups within the division. Sources already matched to an ERA journal keep the journal's
+codes.
 
 ERA journal → OpenAlex source matching: ISSN (any of the 7 ERA ISSNs against OpenAlex issn
 and issn_l), then exact title for unmatched journals (same rule as the MD whitelist builder).
@@ -95,10 +107,69 @@ def match_sources(db: duckdb.DuckDBPyConnection, era: pd.DataFrame, sources_pq: 
     """).fetchdf()
 
 
+CONF_SOURCE_TYPES = ('conference', 'book series')
+
+
+def conference_codes(db: duckdb.DuckDBPyConnection, submitted_pq: str, works_glob: str,
+                     sources_pq: str, fw_path: str, grp_of_subfield: dict[int, str],
+                     exclude_sources: set[int], y0: int, y1: int,
+                     min_share: float = 0.2, max_codes: int = 3) -> pd.DataFrame:
+    """Emulated ERA conference list: (source_idx, era_id, code, share, n_submitted, grp_share).
+
+    era_id is -source_idx (no ERA identifier is public for conferences)."""
+    db.register('_xwc', pd.DataFrame({'subfield_idx': list(grp_of_subfield),
+                                      'grp': list(grp_of_subfield.values())}))
+    db.register('_excl', pd.DataFrame({'source_idx': sorted(exclude_sources)}, dtype='int64'))
+    types = ", ".join(f"'{t}'" for t in CONF_SOURCE_TYPES)
+    db.execute(f"""
+        CREATE OR REPLACE TEMP TABLE _cs AS
+        SELECT w.source_id AS source_idx, any_value(s.type) AS src_type, COUNT(*) AS n_submitted
+        FROM (SELECT DISTINCT work_idx FROM '{submitted_pq}' WHERE work_idx IS NOT NULL) e
+        JOIN read_parquet('{works_glob}') w ON w.work_idx = e.work_idx
+        JOIN read_parquet('{sources_pq}') s ON s.source_idx = w.source_id
+        WHERE s.type IN ({types}) AND w.source_id NOT IN (SELECT source_idx FROM _excl)
+        GROUP BY 1
+    """)
+    return db.execute(f"""
+        WITH g AS (
+            SELECT f.source_idx,
+                   CASE WHEN c.src_type = 'book series' THEN left(x.grp, 2) ELSE x.grp END AS grp,
+                   SUM(f.field_weight) AS fw
+            FROM (SELECT DISTINCT work_idx, source_idx, subfield_idx, field_weight FROM '{fw_path}'
+                  WHERE publication_year BETWEEN {y0} AND {y1}
+                    AND source_idx IN (SELECT source_idx FROM _cs)) f
+            JOIN _xwc x USING (subfield_idx)
+            JOIN _cs c USING (source_idx)
+            GROUP BY 1, 2
+        ), r AS (
+            SELECT source_idx, grp, fw / SUM(fw) OVER (PARTITION BY source_idx) AS grp_share,
+                   row_number() OVER (PARTITION BY source_idx ORDER BY fw DESC, grp) AS rk
+            FROM g
+        ), k AS (
+            SELECT * FROM r WHERE rk <= {max_codes} AND (rk = 1 OR grp_share >= {min_share})
+        )
+        SELECT k.source_idx::BIGINT AS source_idx, -k.source_idx::BIGINT AS era_id, k.grp AS code,
+               1.0 / COUNT(*) OVER (PARTITION BY k.source_idx) AS share,
+               c.src_type, c.n_submitted, k.grp_share
+        FROM k JOIN _cs c USING (source_idx)
+        ORDER BY 1, k.rk
+    """).fetchdf()
+
+
 def build_journal_tables(db: duckdb.DuckDBPyConnection, fw_path: str, era_xlsx: Path,
                          sources_pq: str, grp_of_subfield: dict[int, str],
-                         out_dir: Path, y0: int, y1: int, window: str) -> dict[str, str]:
-    """Write the journal-method flat tables and candidacy; return their paths."""
+                         out_dir: Path, y0: int, y1: int, window: str,
+                         fallback: bool = True, conferences: dict | None = None) -> dict[str, str]:
+    """Write the journal-method flat tables and candidacy; return their paths.
+
+    fallback=False keeps only works in (non-MD) ERA-listed journals: no crosswalk weights for
+    works in MD, unlisted or conference sources. The crosswalk is still used to spread a
+    two-digit journal code over the work's groups inside that division at group level.
+
+    conferences: if given (keys submitted_pq, works_glob), sources on the emulated ERA conference
+    list (conference_codes) are added to the listed sources.
+    """
+    no_fb = "" if fallback else "AND FALSE"
     out_dir.mkdir(parents=True, exist_ok=True)
     era = load_era_journals(era_xlsx)
     m = match_sources(db, era, sources_pq)
@@ -108,6 +179,13 @@ def build_journal_tables(db: duckdb.DuckDBPyConnection, fw_path: str, era_xlsx: 
     codes = codes.assign(share=1.0 / k)
     src_codes = m.merge(codes, on='era_id')[['source_idx', 'era_id', 'code', 'share']]
     src_codes.to_parquet(out_dir / 'era_journal_sources.parquet', index=False)
+    if conferences:
+        conf = conference_codes(db, conferences['submitted_pq'], conferences['works_glob'], sources_pq,
+                                fw_path, grp_of_subfield, set(m.source_idx), y0, y1)
+        conf.to_parquet(out_dir / 'era_conference_sources.parquet', index=False)
+        print(f'  conference list: {conf.source_idx.nunique():,} OpenAlex conference/book-series sources '
+              f'with ERA 2018 submitted papers', flush=True)
+        src_codes = pd.concat([src_codes, conf[['source_idx', 'era_id', 'code', 'share']]], ignore_index=True)
     db.register('_sc', src_codes)
     db.register('_xw', pd.DataFrame({'subfield_idx': list(grp_of_subfield),
                                      'grp': list(grp_of_subfield.values())}))
@@ -131,7 +209,7 @@ def build_journal_tables(db: duckdb.DuckDBPyConnection, fw_path: str, era_xlsx: 
         FROM _ws ws JOIN _sc sc USING (source_idx)
     """)
     # group level
-    db.execute("""
+    db.execute(f"""
         CREATE OR REPLACE TEMP TABLE _g AS
         -- 4-digit journal codes
         SELECT work_idx, code AS unit, share AS w FROM _wj WHERE length(code) = 4
@@ -146,15 +224,15 @@ def build_journal_tables(db: duckdb.DuckDBPyConnection, fw_path: str, era_xlsx: 
         UNION ALL
         -- works without (non-MD) ERA journal codes: crosswalk
         SELECT x.work_idx, x.grp AS unit, x.fw AS w
-        FROM _wx x WHERE x.work_idx NOT IN (SELECT work_idx FROM _wj)
+        FROM _wx x WHERE x.work_idx NOT IN (SELECT work_idx FROM _wj) {no_fb}
     """)
     # division level
-    db.execute("""
+    db.execute(f"""
         CREATE OR REPLACE TEMP TABLE _d AS
         SELECT work_idx, left(code, 2) AS unit, share AS w FROM _wj
         UNION ALL
         SELECT x.work_idx, left(x.grp, 2) AS unit, x.fw AS w
-        FROM _wx x WHERE x.work_idx NOT IN (SELECT work_idx FROM _wj)
+        FROM _wx x WHERE x.work_idx NOT IN (SELECT work_idx FROM _wj) {no_fb}
     """)
     db.execute(f"""
         CREATE OR REPLACE TEMP TABLE _wi AS
@@ -193,7 +271,7 @@ def build_journal_tables(db: duckdb.DuckDBPyConnection, fw_path: str, era_xlsx: 
         SELECT (SELECT COUNT(DISTINCT work_idx) FROM _ws),
                (SELECT COUNT(DISTINCT work_idx) FROM _wj)
     """).fetchone()
-    print(f'  journal method: {len(m):,} OpenAlex sources matched to ERA journals; '
+    print(f'  journal method (fallback={fallback}): {len(m):,} OpenAlex sources matched to ERA journals; '
           f'{stats[1]:,} of {stats[0]:,} works in the window carry ERA journal codes '
           f'({100 * stats[1] / max(stats[0], 1):.1f}%)', flush=True)
     return paths

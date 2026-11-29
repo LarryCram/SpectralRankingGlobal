@@ -47,7 +47,7 @@ from research_classification import Resolver
 sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).parent))
 
-from util import load_config, load_settings, load_runs, Run
+from util import load_config, load_settings, load_runs, Run, oa_glob
 from build_field_candidacy import build_subfield_candidacy
 from build_edge_list_field import build_edge_list
 from run_rankings import rank_field, show_top
@@ -59,7 +59,14 @@ ERA_YEAR_MAX = 2011 + 5  # 2016 (6 years inclusive)
 ERA_TAU_U = 50.0 / 6.0    # 50 weighted works over 6 years (ERA Low Volume Threshold)
 ERA_TAU_S = 10.0         # 60 weighted works over 6 years (baseline source threshold)
 ERA_JOURNAL_XLSX = Path(__file__).resolve().parent.parent / "data" / "ERA 2018 Journal List.xlsx"
+# conference papers submitted to ERA 2018, matched to OpenAlex works (from the Bibliometric_disparities
+# project's reconciliation of the ARC ERA 2018 submission data); used to emulate the ERA Conference List
+ERA_SUBMITTED_CONF = Path(__file__).resolve().parent.parent / "data" / "era2018_submitted_conference_papers.parquet"
 ERA_WHITELIST_TAU = 1.0  # Multidisciplinary journal threshold
+ERA_ROUND = 2018
+# research-output reference periods of the ERA rounds (all used FoR 2008); --round selects one.
+# Earlier rounds are emulated with the ERA 2018 Journal List and the 2018 conference list.
+ERA_ROUNDS = {2012: (2005, 2010), 2015: (2008, 2013), 2018: (2011, 2016)}
 
 
 def get_era_run(epsilon: int = 0, label: str = 'baseline') -> Run:
@@ -298,8 +305,8 @@ def generate_hep_report(era_dir: Path, data_dir: Path, label: str = 'baseline'):
 
     report_df = pd.DataFrame(records)
     report_tag = "" if label == "baseline" else f"_{label}"
-    out_pq = reports_dir / f"era2018{report_tag}_au_hep_spectral_rankings.parquet"
-    out_csv = reports_dir / f"era2018{report_tag}_au_hep_spectral_rankings.csv"
+    out_pq = reports_dir / f"era{ERA_ROUND}{report_tag}_au_hep_spectral_rankings.parquet"
+    out_csv = reports_dir / f"era{ERA_ROUND}{report_tag}_au_hep_spectral_rankings.csv"
     report_df.to_parquet(out_pq)
     report_df.to_csv(out_csv, index=False)
     print(f"\nGenerated Australian HEP summary report ({len(report_df):,} records):")
@@ -318,22 +325,36 @@ def main():
     parser.add_argument("--all", action="store_true", help="Run all 2-digit divisions, all 4-digit groups, and generate report")
     parser.add_argument("--force", action="store_true", help="Force recomputation of already existing rankings")
     parser.add_argument("--report", action="store_true", help="Generate Australian HEP report")
-    parser.add_argument("--method", choices=["crosswalk", "journal"], default="crosswalk",
-                        help="work→FoR assignment: OpenAlex subfield crosswalk (default) or the ERA 2018 "
-                             "Journal List (journal codes, crosswalk fallback) → WORKING/era2018_journal/")
+    parser.add_argument("--method", choices=["crosswalk", "journal", "journal_only", "journal_conf"],
+                        default="crosswalk",
+                        help="work→FoR assignment: OpenAlex subfield crosswalk (default); the ERA 2018 "
+                             "Journal List with crosswalk fallback for MD/unlisted/conference works "
+                             "(journal → WORKING/era2018_journal/); or the Journal List alone, "
+                             "listed non-MD journals only (journal_only → WORKING/era2018_journal_only/); "
+                             "or the Journal List plus an emulated ERA conference list built from the "
+                             "conference papers submitted to ERA 2018 (journal_conf → WORKING/era2018_journal_conf/)")
     parser.add_argument("--epsilon", "--sentinel", dest="epsilon", action="store_true",
                         help="Include exogenous cross-field citations via sentinel model (epsilon=1, label='sentinel')")
+    parser.add_argument("--round", type=int, choices=sorted(ERA_ROUNDS), default=2018,
+                        help="ERA round whose output reference period is emulated (outputs to "
+                             "WORKING/era<round>[_<method>][_sentinel]/); the 2018 lists are used for all")
     args = parser.parse_args()
+
+    global ERA_ROUND, ERA_YEAR_MIN, ERA_YEAR_MAX, ERA_WINDOW
+    ERA_ROUND = args.round
+    ERA_YEAR_MIN, ERA_YEAR_MAX = ERA_ROUNDS[ERA_ROUND]
+    ERA_WINDOW = f"{ERA_YEAR_MIN}_{ERA_YEAR_MAX}"
+    era = f"era{ERA_ROUND}"
 
     paths = load_config()
     settings = load_settings()
 
     epsilon_val = 1 if args.epsilon else 0
     label = 'sentinel' if args.epsilon else 'baseline'
-    era_dir = paths.working / f"era2018_{label}" if args.epsilon else paths.working / "era2018"
-    if args.method == "journal":
-        era_dir = paths.working / ("era2018_journal" + ("_sentinel" if args.epsilon else ""))
-    cands_dir = paths.working / "era2018" / "candidacy"
+    era_dir = paths.working / f"{era}_{label}" if args.epsilon else paths.working / era
+    if args.method in ("journal", "journal_only", "journal_conf"):
+        era_dir = paths.working / (f"{era}_{args.method}" + ("_sentinel" if args.epsilon else ""))
+    cands_dir = paths.working / era / "candidacy"
     div_dir = era_dir / "division"
     grp_dir = era_dir / "group"
     tmp_dir = era_dir / ".tmp"
@@ -362,15 +383,19 @@ def main():
         div_map, div_labels, grp_map, grp_labels = get_for2008_mappings(db, sub_sc)
         # per-level inputs: (flat table, source candidacy, institution candidacy)
         level_inputs = {"division": (fw_path, sub_sc, sub_ic), "group": (fw_path, sub_sc, sub_ic)}
-        if args.method == "journal":
+        if args.method in ("journal", "journal_only", "journal_conf"):
             from era_journal_assign import build_journal_tables
-            jdir = paths.working / "era2018_journal" / "candidacy"
+            jdir = paths.working / f"{era}_{args.method}" / "candidacy"
             grp_of_sf = {sf: g for g, sfs in grp_map.items() for sf in sfs}
             want = [jdir / f"fw_journal_{lv}_{ERA_WINDOW}.parquet" for lv in ("group", "division")]
             if args.force or not all(p.exists() for p in want):
                 print("Building ERA 2018 journal-list assignment tables ...")
                 build_journal_tables(db, fw_path, ERA_JOURNAL_XLSX, str(paths.openalex / "sources.parquet"),
-                                     grp_of_sf, jdir, ERA_YEAR_MIN, ERA_YEAR_MAX, ERA_WINDOW)
+                                     grp_of_sf, jdir, ERA_YEAR_MIN, ERA_YEAR_MAX, ERA_WINDOW,
+                                     fallback=(args.method == "journal"),
+                                     conferences=(dict(submitted_pq=str(ERA_SUBMITTED_CONF),
+                                                       works_glob=oa_glob(paths.openalex, "works"))
+                                                  if args.method == "journal_conf" else None))
             for lv in ("group", "division"):
                 level_inputs[lv] = (str(jdir / f"fw_journal_{lv}_{ERA_WINDOW}.parquet"),
                                     str(jdir / f"journal_{lv}_source_cands_{ERA_WINDOW}.parquet"),
@@ -391,7 +416,7 @@ def main():
         print("\n==================================================================")
         print("ERA 2018 Spectral Ranking Pipeline Configuration")
         print("==================================================================")
-        print(f"Window         : {ERA_WINDOW} ({ERA_YEAR_MIN}–{ERA_YEAR_MAX}, 6 years)")
+        print(f"Round / window : ERA {ERA_ROUND}, {ERA_WINDOW} ({ERA_YEAR_MIN}–{ERA_YEAR_MAX}, 6 years)")
         print(f"Sentinel (eps) : {epsilon_val} (label='{label}')")
         print(f"Assignment     : {args.method}")
         print(f"Tau_U          : {ERA_TAU_U:.4f}/yr  (total = {ERA_TAU_U * 6:.1f} works, ERA LVT)")

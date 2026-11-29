@@ -10,8 +10,13 @@ Evaluation mode per FoR code comes from the ERA 2018 Discipline Matrix
 peer review ("PR"), or mixed at the two-digit level ("MIX": 01 and 10, where the
 four-digit groups use different modes).
 
+The primary emulation uses the outlets ERA 2018 used (era2018_journal_conf: works in listed, non-MD
+journals and in the conferences to which Australian institutions submitted papers); the journal list
+alone (era2018_journal_only), the crosswalk (era2018) and list-plus-crosswalk (era2018_journal) runs, and
+the primary's sentinel run, are summarised for comparison.
+
 Usage:
-    .venv/bin/python latex/NewERA/era2018_analysis.py [--working DIR] [--outcomes DIR]
+    .venv/bin/python latex/NewERA/era2018_analysis.py [--working DIR] [--outcomes DIR] [--era-subdir SUB]
 """
 
 import argparse
@@ -55,18 +60,22 @@ def load_matrix() -> pd.DataFrame:
     return mx
 
 
-def load_outcomes(outcomes_dir: Path) -> pd.DataFrame:
+WINDOW = "2011_2016"   # output reference period of the round being analysed (set from --round)
+ROUND_WINDOWS = {2012: "2005_2010", 2015: "2008_2013", 2018: "2011_2016"}
+
+
+def load_outcomes(outcomes_dir: Path, round_: int = 2018) -> pd.DataFrame:
     frames = [pd.read_pickle(f) for f in sorted(glob.glob(str(outcomes_dir / "*.pkl")))]
     o = pd.concat(frames, ignore_index=True)
     code = o["FOR_code"].astype(str)
     o["code"] = np.where(code.str.len() <= 2, code.str.zfill(2), code.str.zfill(4))
-    o = o[o[2018].astype(str).isin(list("12345"))].copy()
-    o["era"] = o[2018].astype(int)
+    o = o[o[round_].astype(str).isin(list("12345"))].copy()
+    o["era"] = o[round_].astype(int)
     return o.rename(columns={"short_name": "hep"})[["hep", "code", "era"]]
 
 
 def load_emulation(working: Path, era_subdir: str = "era2018") -> pd.DataFrame:
-    f = sorted((working / era_subdir / "hep_reports").glob("era2018*_au_hep_spectral_rankings.parquet"))[0]
+    f = sorted((working / era_subdir / "hep_reports").glob("era20[0-9][0-9]*_au_hep_spectral_rankings.parquet"))[0]
     h = pd.read_parquet(f)
     return h.rename(columns={"hep_short_name": "hep", "for_code": "code"})[
         ["hep", "code", "for_level", "v", "a_p", "rank_v_global"]]
@@ -75,7 +84,7 @@ def load_emulation(working: Path, era_subdir: str = "era2018") -> pd.DataFrame:
 def load_diags(working: Path, era_subdir: str = "era2018", label: str = "baseline") -> dict:
     out = {}
     for lvl, prefix in (("division", "div"), ("group", "grp")):
-        for f in (working / era_subdir / lvl).glob(f"rankings_{prefix}_*_2011_2016_{label}_diag.json"):
+        for f in (working / era_subdir / lvl).glob(f"rankings_{prefix}_*_{WINDOW}_{label}_diag.json"):
             d = json.loads(f.read_text())
             out[d["for_code"]] = d
     return out
@@ -147,20 +156,31 @@ def main():
     ap.add_argument("--outcomes", type=Path, default=DEFAULT_OUTCOMES)
     ap.add_argument("--compare-working", type=Path, default=None,
                     help="second WORKING dir (another OpenAlex snapshot) for a stability check")
-    ap.add_argument("--era-subdir", default="era2018",
-                    help="emulation folder under WORKING: era2018 (crosswalk) or era2018_journal")
+    ap.add_argument("--round", type=int, choices=sorted(ROUND_WINDOWS), default=2018,
+                    help="ERA round: ratings and output window (2012: 2005-10, 2015: 2008-13, 2018: 2011-16)")
+    ap.add_argument("--era-subdir", default=None,
+                    help="primary emulation folder under WORKING: era2018_journal_conf (ERA 2018 Journal "
+                         "List plus the conference list emulated from ERA-submitted papers; default), "
+                         "era2018_journal_only (journal list alone), era2018_journal (list + crosswalk "
+                         "fallback) or era2018 (crosswalk). Its sentinel run is <subdir>_sentinel.")
     ap.add_argument("--out-dir", type=Path, default=None,
                     help="write tables/, figures/ and era2018_numbers.json here (default: the paper folder)")
-    ap.add_argument("--variants", default="era2018_sentinel,era2018_journal",
-                    help="other emulation folders under WORKING summarised for robustness (if present)")
+    ap.add_argument("--variants", default=None,
+                    help="other emulation folders under WORKING summarised for comparison (if present); "
+                         "default: the primary's sentinel run and the other assignment methods")
     ap.add_argument("--example-division", default="08", help="division shown with its groups")
-    ap.add_argument("--grid-divisions", default="06,05,11,14,20,18", help="divisions in the panel grid")
+    ap.add_argument("--grid-divisions", default="06,07,11,14,20,19", help="divisions in the panel grid")
     ap.add_argument("--no-figures", action="store_true")
     args = ap.parse_args()
 
+    global WINDOW
+    WINDOW = ROUND_WINDOWS[args.round]
+    era = f"era{args.round}"
+    args.era_subdir = args.era_subdir or f"{era}_journal_conf"
     paths = load_config()
     working = args.working or paths.working
-    out_root = args.out_dir or HERE
+    # each round writes to its own folder; 2018 is the paper's own
+    out_root = args.out_dir or (HERE if args.round == 2018 else HERE / "rounds" / era)
     tables, figures = out_root / "tables", out_root / "figures"
     tables.mkdir(parents=True, exist_ok=True)
     tables.mkdir(exist_ok=True)
@@ -169,7 +189,7 @@ def main():
     mx = load_matrix()
     mode = dict(zip(mx.code, mx["mode"]))
     titles = dict(zip(mx.code, mx.title))
-    o = load_outcomes(args.outcomes)
+    o = load_outcomes(args.outcomes, args.round)
     h = load_emulation(working, args.era_subdir)
     diags = load_diags(working, args.era_subdir)
 
@@ -260,6 +280,23 @@ FoR & Division & Mode & Rated & Matched & $N_S$ & $N_I$ & Gap & $v \ge 1$ (\%) &
                                rated=int(((m.level == lvl) & (m["mode"] == md)).sum())))
     num["pooled"] = pooled
 
+    # ── World mean under three normalisations (divisions) ───────────────────
+    # v is scaled so its output-weighted mean over sources and institutions together (J+I) is 1.
+    # Rescaling so the mean over sources alone (J) or institutions alone (I) is 1 changes the level,
+    # not the order, of institutions within a division.
+    norm = {}
+    for f in sorted((working / args.era_subdir / "division").glob(f"rankings_div_*_{WINDOW}_baseline.parquet")):
+        r = pd.read_parquet(f, columns=["unit_type", "v", "a_p"])
+        mean_of = lambda t: float((r[r.unit_type == t].v * r[r.unit_type == t].a_p).sum()
+                                  / r[r.unit_type == t].a_p.sum())
+        norm[f.stem.split("_")[2]] = {"J": mean_of("S"), "I": mean_of("U")}
+    num["world_mean_by_normalisation"] = norm
+    num["share_ge1_by_normalisation"] = {
+        md: {"J+I": float((g.v >= 1).mean()),
+             "J": float((g.v / g.code.map(lambda c: norm[c]["J"]) >= 1).mean()),
+             "I": float((g.v / g.code.map(lambda c: norm[c]["I"]) >= 1).mean()), "n": len(g)}
+        for md, g in div.groupby("mode")}
+
     # ── Rating distribution by v band (divisions) ───────────────────────────
     div_bands = div.assign(band=np.where(div.v >= 1, "v>=1", "v<1"))
     xt = pd.crosstab([div_bands["mode"], div_bands.band], div_bands.era)
@@ -272,7 +309,7 @@ FoR & Division & Mode & Rated & Matched & $N_S$ & $N_I$ & Gap & $v \ge 1$ (\%) &
     reg = {}
     rec, _, _ = load_committee(paths.data)
     has_rec = committee_flags(rec, keys)
-    div = div.assign(is_go8=div.hep.isin(go8).astype(int),
+    div = div.assign(is_go8=div.hep.isin(go8).astype(int), log_a=np.log10(div.a_p),
                      has_rec=[int((FOR_TO_REC[c], hp) in has_rec) for c, hp in zip(div.code, div.hep)])
     for md, g in (("ALL", div), ("CA", div[div["mode"] == "CA"]), ("PR", div[div["mode"] == "PR"])):
         g = g.reset_index(drop=True)
@@ -281,6 +318,9 @@ FoR & Division & Mode & Rated & Matched & $N_S$ & $N_I$ & Gap & $v \ge 1$ (\%) &
             "go8": ols_cluster(g, ["log_v", "is_go8"], "code", "hep"),
             "rec": ols_cluster(g, ["log_v", "has_rec"], "code", "hep"),
             "go8_rec": ols_cluster(g, ["log_v", "is_go8", "has_rec"], "code", "hep"),
+            # size: log10 of the UoE's emulated output (a_p)
+            "size": ols_cluster(g, ["log_v", "log_a"], "code", "hep"),
+            "go8_size": ols_cluster(g, ["log_v", "log_a", "is_go8"], "code", "hep"),
         }
     num["regression"] = reg
     num["share_has_rec"] = float(div.has_rec.mean())
@@ -325,10 +365,14 @@ Mode & UoEs & $\log_{10} v$ & Go8 & REC member \\
 """)
 
     if args.compare_working:
-        other = load_emulation(args.compare_working)
-        num["snapshot_comparison"] = {"compare_working": str(args.compare_working)}
+        # same assignment method in both snapshots; fall back to the crosswalk if the other
+        # snapshot has no run of the primary method
+        csub = args.era_subdir if (args.compare_working / args.era_subdir / "hep_reports").exists() else "era2018"
+        other = load_emulation(args.compare_working, csub)
+        mine = h if csub == args.era_subdir else load_emulation(working, csub)
+        num["snapshot_comparison"] = {"compare_working": str(args.compare_working), "method": csub}
         for lvl in ("division", "group"):
-            x = h[h.for_level == lvl].merge(other[other.for_level == lvl], on=["hep", "code"])
+            x = mine[mine.for_level == lvl].merge(other[other.for_level == lvl], on=["hep", "code"])
             num["snapshot_comparison"][lvl] = {
                 "n": len(x),
                 "rs": float(spearmanr(x.v_x, x.v_y)[0]),
@@ -337,33 +381,83 @@ Mode & UoEs & $\log_{10} v$ & Go8 & REC member \\
 
     make_figure(div, figures / "fig_era2018_v_by_rating.pdf")
 
-    # ── Robustness: sentinel (epsilon = 1) and ERA journal-list assignment ──
+    # ── Units rebuilt from ERA-submitted works (analysis/era2018_submitted_units.py) ──
+    sub_pq = working / args.era_subdir / "submitted" / "era2018_submitted_units.parquet"
+    if args.round == 2018 and sub_pq.exists():
+        num["submitted"] = submitted_summary(pd.read_parquet(sub_pq), o, mode, go8)
+
+    # ── Comparisons: sentinel (epsilon = 1) and the other work → FoR assignment methods ──
+    sent_sub = f"{args.era_subdir}_sentinel"
+    variants = (args.variants.split(",") if args.variants is not None else
+                [sent_sub] + [v for v in (f"{era}_journal_conf", f"{era}_journal_only", f"{era}_journal", era)
+                              if v != args.era_subdir])
+    num["primary"] = args.era_subdir
     num["variants"] = {"baseline": variant_summary(o, mode, h, go8)}
-    for sub in filter(None, args.variants.split(",")):
+    for sub in filter(None, variants):
         if (working / sub / "hep_reports").exists():
             num["variants"][sub] = variant_summary(o, mode, load_emulation(working, sub), go8)
-    if (working / "era2018_sentinel" / "hep_reports").exists():
-        num["sentinel_shift"] = sentinel_shift(working, h, load_emulation(working, "era2018_sentinel"), div)
-    if (working / "era2018_journal").exists():
-        jd = load_diags(working, "era2018_journal")
-        num["journal_reachable_groups"] = sum(len(c) == 4 for c in jd)
+    if (working / sent_sub / "hep_reports").exists():
+        num["sentinel_shift"] = sentinel_shift(working, args.era_subdir, h, load_emulation(working, sent_sub), div)
+    num["reachable_groups"] = {sub: sum(len(c) == 4 for c in load_diags(working, sub))
+                               for sub in (era, f"{era}_journal", f"{era}_journal_only", f"{era}_journal_conf")
+                               if (working / sub).exists()}
 
-    if not args.no_figures and args.era_subdir == "era2018":
+    if not args.no_figures:
         import era2018_figures as F
-        ctx = F.Ctx(working, paths.data, o, titles)
+        F.WINDOW = WINDOW
+        ctx = F.Ctx(working, paths.data, o, titles, sub=args.era_subdir)
         F.facet_figure(ctx, args.example_division, figures / f"fig_era2018_facet_{args.example_division}.pdf")
         F.division_grid(ctx, args.grid_divisions.split(","), figures / "fig_era2018_divisions.pdf")
         supp = out_root / "supplementary"
         supp.mkdir(exist_ok=True)
         F.supplementary_pdf(ctx, supp / "era2018_division_facets.pdf", [f"{i:02d}" for i in range(1, 23)])
 
-    (out_root / "era2018_numbers.json").write_text(json.dumps(num, indent=1, default=float))
+    (out_root / f"{era}_numbers.json").write_text(json.dumps(num, indent=1, default=float))
     print(json.dumps({k: num[k] for k in ("n_rated", "n_matched", "pooled", "share_rated_ge4")},
                      indent=1))
     for md in ("ALL", "CA", "PR"):
         for k, r in reg[md].items():
             print(md, k, {c: (round(v["b"], 3), round(v["se"], 3), f"{v['p']:.3g}")
                           for c, v in r.items() if isinstance(v, dict)})
+
+
+def submitted_summary(d: pd.DataFrame, o: pd.DataFrame, mode: dict, go8: set) -> dict:
+    """Agreement, calibration and the Go8/size models for units scored on their ERA-submitted works.
+
+    v_published / v_byline_frac: all byline works, author-fractional (the emulation);
+    v_byline_full: all byline works counted once; v_sub_full: submitted works counted once.
+    'same' = the units matched in the emulation; 'eligible' = rated units whose submitted works
+    in the division total at least 50 (field-weighted), the submission-based analogue of the threshold."""
+    m = o[o.code.str.len() == 2].merge(d, on=["hep", "code"], how="left")
+    m["mode"] = m.code.map(mode)
+    m["is_go8"] = m.hep.isin(go8).astype(int)
+    out = {"share_byline_submitted": float(m.n_overlap.sum() / m.n_byline.sum()),
+           "share_submitted_not_byline": float(1 - m.n_overlap.sum() / m.n_sub.sum()),
+           "same": {}, "eligible": {}}
+    same = m[m.v_published.notna()]
+    elig = m[m.a_sub >= 50]
+    for lab, g, cols in (("same", same, [("v_published", "a_frac"), ("v_byline_full", "a_full"),
+                                         ("v_sub_full", "a_sub")]),
+                         ("eligible", elig, [("v_sub_full", "a_sub")])):
+        for col, acol in cols:
+            out[lab][col] = {}
+            for md in ("CA", "PR", "MIX"):
+                x = g[(g["mode"] == md) & np.isfinite(g[col]) & (g[col] > 0)].copy().reset_index(drop=True)
+                if len(x) < 10:
+                    continue
+                x["log_v"], x["log_a"] = np.log10(x[col]), np.log10(x[acol])
+                r = dict(n=len(x), rho_within=pooled_within(x, col), share_ge1=float((x[col] >= 1).mean()),
+                         median_log_v=float(x.log_v.median()))
+                if md != "MIX":
+                    r["go8"] = ols_cluster(x, ["log_v", "is_go8"], "code", "hep")
+                    r["go8_size"] = ols_cluster(x, ["log_v", "log_a", "is_go8"], "code", "hep")
+                out[lab][col][md] = r
+    s = same[np.isfinite(same.v_sub_full) & (same.v_sub_full > 0)]
+    out["median_dlog_sub_vs_published"] = float(np.log10(s.v_sub_full / s.v_published).median())
+    out["median_dlog_full_vs_frac"] = float(np.log10(same.v_byline_full / same.v_published).median())
+    out["n_eligible"] = int(len(elig))
+    out["n_eligible_by_mode"] = {k: int(v) for k, v in elig["mode"].value_counts().items()}
+    return out
 
 
 def pooled_within(g: pd.DataFrame, col: str = "v") -> float:
@@ -394,12 +488,12 @@ def variant_summary(o: pd.DataFrame, mode: dict, h: pd.DataFrame, go8: set) -> d
     return out
 
 
-def sentinel_shift(working: Path, h: pd.DataFrame, hs: pd.DataFrame, ev_div: pd.DataFrame) -> dict:
+def sentinel_shift(working: Path, sub: str, h: pd.DataFrame, hs: pd.DataFrame, ev_div: pd.DataFrame) -> dict:
     """How v changes with the sentinel: world-wide rank agreement and the Australian shift."""
     out = {"world_rs": {}}
-    for f in sorted((working / "era2018" / "division").glob("rankings_div_*_2011_2016_baseline.parquet")):
+    for f in sorted((working / sub / "division").glob(f"rankings_div_*_{WINDOW}_baseline.parquet")):
         code = f.stem.split("_")[2]
-        fs = working / "era2018_sentinel" / "division" / f"rankings_div_{code}_2011_2016_sentinel.parquet"
+        fs = working / f"{sub}_sentinel" / "division" / f"rankings_div_{code}_{WINDOW}_sentinel.parquet"
         if not fs.exists():
             continue
         b = pd.read_parquet(f, columns=["unit_idx", "unit_type", "v"])

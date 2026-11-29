@@ -66,6 +66,7 @@ MAX_QUERY_LEN = 2300
 VOL_FRAC = 0.5
 N_DOI = 10
 MIN_SHARED = 2
+C_BUCKETS = 64        # stage C name-check buckets (bounds memory)
 RATE = 6.0            # max uncached requests per second, shared by all worker threads
                       # (Elsevier throttled with HTTP 429 at ~10-12/s on this key)
 AUTHOR_URL = 'https://api.elsevier.com/content/search/author'
@@ -79,8 +80,30 @@ _STOP = {'university', 'of', 'the', 'and', 'school', 'college', 'faculty', 'depa
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 
+# letters that have no Unicode decomposition, so NFKD + ASCII 'ignore' would delete them
+_TRANSLIT = str.maketrans({'ø': 'o', 'Ø': 'O', 'æ': 'ae', 'Æ': 'AE', 'ł': 'l', 'Ł': 'L', 'ı': 'i',
+                           'ð': 'd', 'Ð': 'D', 'đ': 'd', 'Đ': 'D', 'œ': 'oe', 'Œ': 'OE', 'ß': 'ss',
+                           'þ': 'th', 'Þ': 'Th', 'ħ': 'h', 'Ħ': 'H'})
+
+
+def fix_text(s):
+    """Repair UTF-8 text that was decoded as cp1252/latin-1 (BÃ¶rzel → Börzel, MirosÅ\x82aw → Mirosław)
+    and normalise dashes inside names (Al –Niaimi → Al-Niaimi)."""
+    if not isinstance(s, str):
+        return s
+    if any(c in s for c in 'ÃÅÄâ') or any('\x80' <= c <= '\x9f' for c in s):
+        for enc in ('cp1252', 'latin-1'):
+            try:
+                s = s.encode(enc).decode('utf-8')
+                break
+            except (UnicodeEncodeError, UnicodeDecodeError):
+                continue
+    return re.sub(r'\s*[–—]\s*', '-', s)
+
+
 def asc(s) -> str:
-    return unicodedata.normalize('NFKD', s if isinstance(s, str) else '').encode('ascii', 'ignore').decode()
+    s = (s if isinstance(s, str) else '').translate(_TRANSLIT)
+    return unicodedata.normalize('NFKD', s).encode('ascii', 'ignore').decode()
 
 
 def affil_key(inst) -> str | None:
@@ -101,22 +124,76 @@ def split_name(authfull: str) -> tuple[str, str]:
     return (p.family_name_main or ''), (p.first_name_canonical or '')
 
 
+def bare(s: str) -> str:
+    """Plain ASCII spelling from the name parser's diacritic expansion: the bare variant (Muller,
+    Gotzsche, Dabrowski, Wladyslaw), not the digraph one (Mueller, Goetzsche). Unlike NFKD + ASCII
+    'ignore', this keeps letters with no decomposition (ø, ł, æ, ı, ð, œ) instead of deleting them."""
+    if not s:
+        return ''
+    if '\ufffd' in s:   # unrecoverable character: a single-letter Scopus wildcard
+        return '?'.join(bare(part) for part in s.split('\ufffd'))
+    v = _PARSER.diacritic_variants(s)
+    if not v:
+        return asc(s)
+    if 'ß' in s:
+        return next((x for x in v if 'ss' in x), v[0])
+    return v[0]
+
+
 def name_clause(authfull: str) -> str:
     # query with plain diacritic-stripped forms (Muller, not the Mueller digraph variant)
     p = pn(authfull)
-    last = asc(p.family_name_raw or '') or (p.family_name_main or '')
-    first = asc(p.given_tokens_raw[0]) if p.given_tokens_raw else (p.first_name_canonical or '')
+    last = bare(p.family_name_raw or '') or (p.family_name_main or '')
+    first = bare(p.given_tokens_raw[0]) if p.given_tokens_raw else (p.first_name_canonical or '')
     last = re.sub(r'[()"{}\[\]]', ' ', last).strip()
     return f'(AUTHLAST({last}) AND AUTHFIRST({first}))' if first else f'(AUTHLAST({last}))'
 
 
-def names_agree(a: ParsedName, b: ParsedName) -> bool:
+def _given_letters(n: ParsedName) -> list[str]:
+    out = []
+    for t in n.given_tokens_raw:
+        if re.fullmatch(r'(?:[^\W\d_]\.){2,}', t.replace(' ', '')):   # T.E. / J.L. → t, e
+            out += [letters(x) for x in t.split('.') if letters(x)]
+        elif letters(t):
+            out.append(letters(t))
+    return out
+
+
+def _one_edit(x: str, y: str) -> bool:
+    """Levenshtein distance <= 1."""
+    if abs(len(x) - len(y)) > 1:
+        return False
+    if len(x) == len(y):
+        return sum(a != b for a, b in zip(x, y)) <= 1
+    if len(x) > len(y):
+        x, y = y, x
+    i = next((k for k in range(len(x)) if x[k] != y[k]), len(x))
+    return x[i:] == y[i + 1:]
+
+
+def names_agree_any_order(a: ParsedName, b: ParsedName) -> bool:
+    """Loose names_agree, also accepting family and given names written in swapped order on one
+    side (Mithun, Rudrapal = Rudrapal Mithun)."""
+    if names_agree(a, b, loose=True):
+        return True
+    ga = [letters(t) for t in a.given_tokens_raw if len(letters(t)) > 1]
+    gb = [letters(t) for t in b.given_tokens_raw if len(letters(t)) > 1]
+    fa, fb = letters(a.family_name_raw or ''), letters(b.family_name_raw or '')
+    return bool(ga and gb and fa and fb and ga[0] == fb and gb[0] == fa)
+
+
+def names_agree(a: ParsedName, b: ParsedName, loose: bool = False) -> bool:
     """
     Same person's name? Family names must share a letters-only form (hyphen/space/diacritic
     variants agree). Given names: first initials must agree; when both sides give full names,
     the first full names must be equal (second full names too, when both have one), or the
     concatenations equal (Zhong Lin = Zhonglin), or one side's nickname equal the other's first
     name. Initials-only on either side is accepted here (callers add volume/affiliation checks).
+
+    loose=True also accepts an extra trailing given token (Zhongmin Ming = Zhong-Min), a truncated
+    first name (De = DeWitt, Greg = Gregory) and a one-letter misspelling of a first name of five or
+    more letters (Maximillian = Maximilian). It is used only as evidence that a paper carries the
+    person's name, never to choose between two OpenAlex profiles.
     """
     fa_set = {letters(f) for f in a.family_names if f}
     fb_set = {letters(f) for f in b.family_names if f}
@@ -128,19 +205,30 @@ def names_agree(a: ParsedName, b: ParsedName) -> bool:
         if not (any(len(f) >= 5 and f in whole_b for f in fa_set) or
                 any(len(f) >= 5 and f in whole_a for f in fb_set)):
             return False
-    # given names, from the raw (unwidened) tokens in written order
-    ra = [letters(t) for t in a.given_tokens_raw if letters(t)]
-    rb = [letters(t) for t in b.given_tokens_raw if letters(t)]
+    # given names, from the raw (unwidened) tokens in written order; dotted initials such as
+    # "T.E." or "J.L." are split into single initials
+    ra, rb = _given_letters(a), _given_letters(b)
     if not ra or not rb:
         return True
+    if ''.join(t for t in ra if len(t) > 1) and \
+            ''.join(t for t in ra if len(t) > 1) == ''.join(t for t in rb if len(t) > 1):
+        return True                                           # JoAnn = Jo Ann (before initials differ)
     ia, ib = ''.join(t[0] for t in ra), ''.join(t[0] for t in rb)
     if not (ia.startswith(ib) or ib.startswith(ia)):          # initials must agree as far as both go
         return False
     ga, gb = [t for t in ra if len(t) > 1], [t for t in rb if len(t) > 1]
     if not ga or not gb:                                      # initials only on one side
         return True
-    if ''.join(ga) == ''.join(gb):                            # Gangding = Gang-Ding, Zhonglin = Zhong Lin
+    ca, cb = ''.join(ga), ''.join(gb)
+    if ca == cb:                                              # Gangding = Gang-Ding, Zhonglin = Zhong Lin
         return True
+    if loose:
+        if min(len(ca), len(cb)) >= 4 and (ca.startswith(cb) or cb.startswith(ca)):
+            return True                                       # Zhong-Min = Zhongmin Ming (extra token)
+        if min(len(ga[0]), len(gb[0])) >= 2 and (ga[0].startswith(gb[0]) or gb[0].startswith(ga[0])):
+            return True                                       # De = DeWitt, Greg = Gregory (truncation)
+        if min(len(ga[0]), len(gb[0])) >= 5 and _one_edit(ga[0], gb[0]):
+            return True                                       # Maximillian = Maximilian
     abbr_a = [t.endswith('.') for t in a.given_tokens_raw if letters(t)]
     abbr_b = [t.endswith('.') for t in b.given_tokens_raw if letters(t)]
     if (abbr_b and abbr_b[0] and ga[0].startswith(rb[0])) or (abbr_a and abbr_a[0] and gb[0].startswith(ra[0])):
@@ -382,36 +470,60 @@ def stage_c(p, cdois: pd.DataFrame, cand: pd.DataFrame, per: pd.DataFrame) -> pd
         SELECT DISTINCT a.work_idx, a.author_idx, a.author_name
         FROM parquet_scan('{p.authorships_glob}') a
         SEMI JOIN _w USING (work_idx)
-        WHERE a.author_idx IS NOT NULL
     """)
-    hits = con.execute("""
-        SELECT cd.au_id, w.doi, wa.author_idx, wa.author_name
-        FROM _cd cd JOIN _w w USING (doi) JOIN _wa wa USING (work_idx)
-    """).fetchdf()
     found = con.execute('SELECT cd.au_id, COUNT(DISTINCT w.doi) AS n_found FROM _cd cd '
                         'JOIN _w w USING (doi) GROUP BY 1').fetchdf()
-    con.close()
     # name check: the OA author name must agree with the Stanford name (names_agree)
     per_au = cand.merge(per[['pid', 'authfull', 'np']], on='pid')
     keys = {}
     for au, af in zip(per_au.au_id, per_au.authfull):
         keys.setdefault(au, []).append(pn(af))
-    def ok(au, name):
+    def ok(au, name):          # loose: the paper carries the person's name
+        return isinstance(name, str) and any(names_agree_any_order(pn(name), person) for person in keys.get(au, ()))
+
+    def strict(au, name):      # strict: used to choose the OpenAlex profile
         return isinstance(name, str) and any(names_agree(pn(name), person) for person in keys.get(au, ()))
-    hits = hits[[ok(au, n) for au, n in zip(hits.au_id, hits.author_name)]]
+    # (candidate, DOI, OA author) rows are fetched and name-checked in buckets of candidates: the full
+    # set (every author of every candidate DOI, including consortium papers) does not fit in memory
+    parts = []
+    for b in range(C_BUCKETS):
+        h = con.execute(f"""
+            SELECT cd.au_id, w.doi, wa.author_idx, wa.author_name
+            FROM _cd cd JOIN _w w USING (doi) JOIN _wa wa USING (work_idx)
+            WHERE hash(cd.au_id) % {C_BUCKETS} = {b}
+        """).fetchdf()
+        h = h[[ok(au, n) for au, n in zip(h.au_id, h.author_name)]].copy()
+        h['strict'] = [strict(au, n) for au, n in zip(h.au_id, h.author_name)]
+        parts.append(h)
+        del h
+    con.close()
+    hits = pd.concat(parts, ignore_index=True)
     n_dois = cdois.groupby('au_id').doi.nunique().rename('n_dois')
+    # DOIs carrying the person's name at all, whether or not OpenAlex gave that authorship an author ID
+    n_named = hits.groupby('au_id').doi.nunique().rename('n_named')
+    n_noid = hits[hits.author_idx.isna()].groupby('au_id').doi.nunique().rename('n_named_noid')
+    hits = hits[hits.author_idx.notna()]
+    # profiles ranked by DOIs with a strict name match, then by DOIs with a loose one
     tally = (hits.groupby(['au_id', 'author_idx']).doi.nunique().rename('shared').reset_index()
-             .sort_values(['au_id', 'shared'], ascending=[True, False]))
-    members = (tally[tally.shared >= MIN_SHARED].groupby('au_id')
+             .merge(hits[hits.strict].groupby(['au_id', 'author_idx']).doi.nunique()
+                    .rename('shared_strict').reset_index(), on=['au_id', 'author_idx'], how='left')
+             .fillna({'shared_strict': 0})
+             .sort_values(['au_id', 'shared_strict', 'shared'], ascending=[True, False, False]))
+    # every OpenAlex profile carrying the name on a candidate DOI (split profiles of one person)
+    members = (tally.groupby('au_id')
                .apply(lambda g: ['A' + str(int(x)) for x in g.author_idx], include_groups=False)
                .rename('member_ids'))
     best = (tally.groupby('au_id').head(1).merge(n_dois, on='au_id').merge(found, on='au_id', how='left')
             .merge(members, on='au_id', how='left'))
     best['n_found'] = best.n_found.fillna(0).astype(int)
-    member_shared = tally[tally.shared >= MIN_SHARED].groupby('au_id').shared.sum().rename('member_shared')
-    best = best.merge(member_shared, on='au_id', how='left')
-    # split OA profiles share the papers: accept when the members together hold a majority
-    best['accepted'] = (best.shared >= MIN_SHARED) & (best.member_shared.fillna(0) > 0.5 * best.n_found)
+    member_shared = tally.groupby('au_id').shared.sum().rename('member_shared')
+    best = (best.merge(member_shared, on='au_id', how='left').merge(n_named, on='au_id', how='left')
+            .merge(n_noid, on='au_id', how='left'))
+    best['n_named_noid'] = best.n_named_noid.fillna(0).astype(int)
+    # OpenAlex often splits one person over several author IDs, or leaves the authorship without an
+    # ID: accept the best profile (>= MIN_SHARED DOIs) when the person's name, under any profile or
+    # none, is on at least half of the candidate's DOIs found in OpenAlex
+    best['accepted'] = (best.shared >= MIN_SHARED) & (best.n_named.fillna(0) >= 0.5 * best.n_found)
     best['openalex_id'] = 'A' + best.author_idx.astype('int64').astype(str)
     best['member_ids'] = [m if isinstance(m, list) else [] for m in best.member_ids]
     # OpenAlex work counts, to flag conflated OA profiles (many people merged into one ID)
@@ -467,6 +579,8 @@ def main() -> None:
     ap.add_argument('--seed', type=int, default=20261128)
     ap.add_argument('--workers', type=int, default=4, help='parallel Scopus Search requests in stage B')
     ap.add_argument('--rate', type=float, default=RATE, help='max uncached API requests per second (all threads)')
+    ap.add_argument('--resume', action='store_true',
+                    help='reuse candidates.parquet and candidate_dois.parquet from a finished stage A/B (full run only)')
     args = ap.parse_args()
     p = resolve_paths(args)
     out_dir = p.out / 'scopus'
@@ -474,6 +588,8 @@ def main() -> None:
     t0 = time.time()
 
     per_all = stanford_persons(p.stanford_dir)
+    per_all['authfull'] = per_all.authfull.map(fix_text)
+    per_all['inst_name'] = per_all.inst_name.map(fix_text)
     per = per_all
     if args.sample:
         per = per_all.sample(args.sample, random_state=args.seed)
@@ -481,21 +597,27 @@ def main() -> None:
         f"SELECT lower(alpha_3), display_name FROM parquet_scan('{p.openalex}/countries.parquet')").fetchall())
     api = Elsevier(ROOT / '.env', rate=args.rate)
 
-    cand = stage_a(api, per, iso_name, per_all)
-    cand.to_parquet(out_dir / 'candidates.parquet', index=False)
-    print(f'  stage A done: {cand.pid.nunique():,} persons with candidates, {len(cand):,} candidates, '
-          f'{api.calls} API calls  [{time.time()-t0:.0f}s]', flush=True)
+    tag = '_sample' if args.sample else ''   # sample runs must not overwrite the full run's files
+    if args.resume and not args.sample:
+        cand = pd.read_parquet(out_dir / 'candidates.parquet')
+        cdois = pd.read_parquet(out_dir / 'candidate_dois.parquet')
+        print(f'  resumed: {len(cand):,} candidates, {len(cdois):,} candidate DOIs', flush=True)
+    else:
+        cand = stage_a(api, per, iso_name, per_all)
+        cand.to_parquet(out_dir / f'candidates{tag}.parquet', index=False)
+        print(f'  stage A done: {cand.pid.nunique():,} persons with candidates, {len(cand):,} candidates, '
+              f'{api.calls} API calls  [{time.time()-t0:.0f}s]', flush=True)
 
-    calls_b0, t_b0 = api.calls, time.time()
-    cdois = stage_b(api, sorted(cand.au_id.unique()), workers=args.workers)
-    cdois.to_parquet(out_dir / 'candidate_dois.parquet', index=False)
-    nb = api.calls - calls_b0
-    print(f'  stage B done: {len(cdois):,} DOIs for {cdois.au_id.nunique():,} candidates, {nb:,} calls in '
-          f'{time.time()-t_b0:.0f}s ({nb/max(time.time()-t_b0,1e-9):.1f}/s, {args.workers} workers), '
-          f'HTTP status {dict(api.status)}  [{time.time()-t0:.0f}s]', flush=True)
+        calls_b0, t_b0 = api.calls, time.time()
+        cdois = stage_b(api, sorted(cand.au_id.unique()), workers=args.workers)
+        cdois.to_parquet(out_dir / f'candidate_dois{tag}.parquet', index=False)
+        nb = api.calls - calls_b0
+        print(f'  stage B done: {len(cdois):,} DOIs for {cdois.au_id.nunique():,} candidates, {nb:,} calls in '
+              f'{time.time()-t_b0:.0f}s ({nb/max(time.time()-t_b0,1e-9):.1f}/s, {args.workers} workers), '
+              f'HTTP status {dict(api.status)}  [{time.time()-t0:.0f}s]', flush=True)
 
     links = stage_c(p, cdois, cand, per)
-    links.to_parquet(out_dir / 'links.parquet', index=False)
+    links.to_parquet(out_dir / f'links{tag}.parquet', index=False)
     print(f'  stage C done: {int(links.accepted.sum()):,}/{cand.au_id.nunique():,} candidates linked to '
           f'OpenAlex  [{time.time()-t0:.0f}s]', flush=True)
 
