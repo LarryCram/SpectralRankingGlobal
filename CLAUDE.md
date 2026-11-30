@@ -94,10 +94,12 @@ system" section for how staleness is now caught automatically instead of silentl
   pybliometrics (`researchers/scopus_pyb.py`) uses the cache shared with arc_grants/SmallProjects
   (`SCOPUS_CACHE_DIR/Scopus/…`). `scopus_doi_sets.py` (sample: full Scopus profiles vs OA clusters) and
   `scopus_checks.py` (Stanford-anchor and ORCID checks); the arc_grants work graph was tried and dropped.
-  🔄 `scopus_profiles.py`: full Scopus DOI lists (+ titles) for links that are not high-reliability
-  (214,088 profiles; ~5.5 requests/s is this key's real ceiling, not 9). See REFERENCE.md.
-  Author Search quota 100k/week; Scopus Search reports none. Run long Scopus jobs with
-  `systemd-run --user` and a MemoryMax.
+✅ `scopus_profiles.py`: full Scopus DOI lists (+ titles) for 214,088 linked researchers; completed
+2026-11-30 18:09 (38,487 s, ~10.7 h); 42,042,527 documents fetched with automatic rate-limit handling.
+Author Search quota 100k/week; Scopus Search reports none.
+✅ `merge_stanford_v.py`: Stanford 2% list merged with OAX author_v v-scores → `stanford_oa_match_v.parquet`
+(347,131 rows, 88 columns); 276,178 matched to OAX (79.5%). Alignment validated with Stanford h vs OAX
+pubv_full scatter plot (2026-11-30).
 
 ## Rerun order
 Every stage above is guard-wired (see `REFERENCE.md`): each script checks its own
