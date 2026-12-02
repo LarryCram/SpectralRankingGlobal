@@ -5,28 +5,28 @@
   "scripts": [
     {
       "path": "/home/lc/Projects/SpectralRankingGlobal/enclaves/network_enclave.py",
-      "mtime": 1784973404.8194444
+      "mtime": 1796196907.8239062
     }
   ],
   "inputs": [
     {
       "path": "/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/enclave_nmf_2020_2024_baseline.parquet",
-      "mtime": 1795823215.0443523,
+      "mtime": 1795823215.04,
       "size": 418549
     },
     {
       "path": "/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/enclave_hcw_2020_2024_baseline.parquet",
-      "mtime": 1795823206.4279385,
+      "mtime": 1795823206.42,
       "size": 42031147
     },
     {
       "path": "/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/work_v_2020_2024_baseline.parquet",
-      "mtime": 1795822999.8886402,
+      "mtime": 1795822999.88,
       "size": 1446464045
     },
     {
       "path": "/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/corpus_references_2000_2025.parquet",
-      "mtime": 1795818914.6197138,
+      "mtime": 1795818914.61,
       "size": 7941201985
     }
   ]

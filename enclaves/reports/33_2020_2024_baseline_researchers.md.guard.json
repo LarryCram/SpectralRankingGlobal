@@ -5,124 +5,124 @@
   "scripts": [
     {
       "path": "/home/lc/Projects/SpectralRankingGlobal/enclaves/researcher_enclaves.py",
-      "mtime": 1795818514.7982733
+      "mtime": 1796196907.860341
     }
   ],
   "inputs": [
     {
       "path": "/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/enclave_nmf_2020_2024_baseline.parquet",
-      "mtime": 1795823215.0443523,
+      "mtime": 1795823215.04,
       "size": 418549
     },
     {
       "path": "/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/enclave_hcw_2020_2024_baseline.parquet",
-      "mtime": 1795823206.4279385,
+      "mtime": 1795823206.42,
       "size": 42031147
     },
     {
       "path": "/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/corpus_references_2000_2025.parquet",
-      "mtime": 1795818914.6197138,
+      "mtime": 1795818914.61,
       "size": 7941201985
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/compact/authorships/part_00.parquet",
-      "mtime": 1792333944.5679445,
-      "size": 1565830032
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/compact/authorships/part_00.parquet",
+      "mtime": 1792250713.4690876,
+      "size": 1633190070
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/compact/authorships/part_01.parquet",
-      "mtime": 1792334289.103891,
-      "size": 1563439817
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/compact/authorships/part_01.parquet",
+      "mtime": 1792250894.595288,
+      "size": 1631389131
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/compact/authorships/part_02.parquet",
-      "mtime": 1792334575.666286,
-      "size": 1568150386
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/compact/authorships/part_02.parquet",
+      "mtime": 1792251065.1409063,
+      "size": 1634828546
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/compact/authorships/part_03.parquet",
-      "mtime": 1792334862.3934405,
-      "size": 1563374040
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/compact/authorships/part_03.parquet",
+      "mtime": 1792251244.9999754,
+      "size": 1630003929
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/compact/authorships/part_04.parquet",
-      "mtime": 1792335212.298242,
-      "size": 1562269781
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/compact/authorships/part_04.parquet",
+      "mtime": 1792251408.6190886,
+      "size": 1632564866
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/compact/authorships/part_05.parquet",
-      "mtime": 1792335497.6981285,
-      "size": 1562293025
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/compact/authorships/part_05.parquet",
+      "mtime": 1792251576.9334273,
+      "size": 1631490611
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/compact/authorships/part_06.parquet",
-      "mtime": 1792335802.2044709,
-      "size": 1568777266
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/compact/authorships/part_06.parquet",
+      "mtime": 1792251740.8818212,
+      "size": 1634136826
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/compact/authorships/part_07.parquet",
-      "mtime": 1792336079.716183,
-      "size": 1565217221
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/compact/authorships/part_07.parquet",
+      "mtime": 1792251895.2951522,
+      "size": 1632647883
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/compact/authorships/part_08.parquet",
-      "mtime": 1792336337.5103478,
-      "size": 1565553148
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/compact/authorships/part_08.parquet",
+      "mtime": 1792252048.9295251,
+      "size": 1633234818
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/compact/authorships/part_09.parquet",
-      "mtime": 1792336598.6792967,
-      "size": 1564833942
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/compact/authorships/part_09.parquet",
+      "mtime": 1792252187.6526124,
+      "size": 1633297074
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/authors/part_00.parquet",
-      "mtime": 1792320858.6572049,
-      "size": 5662057622
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/authors/part_00.parquet",
+      "mtime": 1792218051.8823228,
+      "size": 2768694398
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/authors/part_01.parquet",
-      "mtime": 1792321258.53978,
-      "size": 5662012017
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/authors/part_01.parquet",
+      "mtime": 1792218557.426945,
+      "size": 2770019002
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/authors/part_02.parquet",
-      "mtime": 1792321602.3876886,
-      "size": 5663179402
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/authors/part_02.parquet",
+      "mtime": 1792219037.384936,
+      "size": 2769623309
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/authors/part_03.parquet",
-      "mtime": 1792321934.7884746,
-      "size": 5659705138
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/authors/part_03.parquet",
+      "mtime": 1792219527.9593322,
+      "size": 2766180986
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/authors/part_04.parquet",
-      "mtime": 1792322304.8081806,
-      "size": 5662314393
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/authors/part_04.parquet",
+      "mtime": 1792220050.1372128,
+      "size": 2769124500
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/authors/part_05.parquet",
-      "mtime": 1792322621.5741148,
-      "size": 5659943357
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/authors/part_05.parquet",
+      "mtime": 1792220539.650758,
+      "size": 2767601610
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/authors/part_06.parquet",
-      "mtime": 1792322971.514961,
-      "size": 5662436073
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/authors/part_06.parquet",
+      "mtime": 1792221018.3845534,
+      "size": 2768768427
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/authors/part_07.parquet",
-      "mtime": 1792323308.7399783,
-      "size": 5659968754
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/authors/part_07.parquet",
+      "mtime": 1792221553.745129,
+      "size": 2767040523
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/authors/part_08.parquet",
-      "mtime": 1792323743.96903,
-      "size": 5661306567
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/authors/part_08.parquet",
+      "mtime": 1792222049.41005,
+      "size": 3123818475
     },
     {
-      "path": "/home/lc/m/openalex_oct26/parquet_converted/authors/part_09.parquet",
-      "mtime": 1792324121.96438,
-      "size": 5664759282
+      "path": "/home/lc/s/openalex_oct26/parquet_converted/authors/part_09.parquet",
+      "mtime": 1792223006.4949214,
+      "size": 2770580481
     }
   ]
 }

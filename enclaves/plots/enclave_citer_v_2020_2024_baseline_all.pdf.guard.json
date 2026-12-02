@@ -5,18 +5,18 @@
   "scripts": [
     {
       "path": "/home/lc/Projects/SpectralRankingGlobal/enclaves/plot_hca_hcr.py",
-      "mtime": 1795818195.6141582
+      "mtime": 1796196907.8239963
     }
   ],
   "inputs": [
     {
       "path": "/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/enclave_hcw_2020_2024_baseline.parquet",
-      "mtime": 1795823206.4279385,
+      "mtime": 1795823206.42,
       "size": 42031147
     },
     {
       "path": "/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/hcw_authorships.parquet",
-      "mtime": 1795823048.5332725,
+      "mtime": 1795823048.53,
       "size": 21668735
     }
   ]
