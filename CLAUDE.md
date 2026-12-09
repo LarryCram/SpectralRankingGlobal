@@ -16,6 +16,10 @@ rationale.
 
 ## Python environment
 Always use `.venv/bin/python` and `.venv/bin/pip`. Never invoke bare `python` or `pip`.
+The venv is on Python 3.14 (rebuilt 2026-12-02 after the system dropped 3.13). If the system
+Python changes again: `/usr/bin/python3.X -m venv --clear .venv && .venv/bin/pip install -r requirements.txt`.
+`requirements.txt` pulls `research-classification` from GitHub; git rewrites GitHub https URLs to
+SSH globally, so the install needs the GitHub SSH key.
 
 ## Testing
 `.venv/bin/pytest` (521 tests).
@@ -23,7 +27,9 @@ Always use `.venv/bin/python` and `.venv/bin/pip`. Never invoke bare `python` or
 ## Machine-specific config
 `config.yaml` (gitignored) — keys: `PROJECT_ROOT`, `WORKING`, `OPENALEX`, `XPAC`.
 Current snapshot (since 2026-11-28): **Oct26** — `WORKING=/home/lc/s/SpectralRankingGlobal_WORKING_Oct26`,
-`OPENALEX=/home/lc/m/openalex_oct26/parquet_converted`. Oct26 keeps partitioned OpenAlex tables under
+`OPENALEX=/home/lc/m/openalex_oct26/parquet_converted` on the build machine; on this machine
+OpenAlex is at `/home/lc/s/openalex_oct26/parquet_converted` (WORKING was rsynced from the
+portable SSD on 2026-12-02). Oct26 keeps partitioned OpenAlex tables under
 `compact/`; use `util.oa_glob(openalex, table)` rather than building `{openalex}/{table}` paths.
 jul26 WORKING is kept read-only for snapshot comparisons (`compare_*` scripts).
 Read via `util.load_config()` → `Paths`. Never inline yaml loading.
@@ -32,7 +38,10 @@ Read via `util.load_config()` → `Paths`. Never inline yaml loading.
 All stages ✅ complete and verified fresh on **Oct26** as of 2026-11-28 (full rebuild in rerun
 order, ~3 h — see CHANGELOG.md). Run `.venv/bin/python pipeline/pipeline_status.py` for a live
 freshness report — 421/421 guarded outputs fresh at last check (only the deliberately kept
-`flat_works_2000_2025_noconf.parquet`, the pre-conference-paper corpus, is unmanaged). See `REFERENCE.md`'s "Pipeline guard
+`flat_works_2000_2025_noconf.parquet`, the pre-conference-paper corpus, is unmanaged).
+On this machine (after the 2026-12-02 sync and guard restamp): 384 fresh, 26 stale — the stale ones
+are AREA5 bloc/sensitivity rankings whose `el_{1..5}_*` edge lists were not on the SSD; not needed
+for now, and a stage run would rebuild them. See `REFERENCE.md`'s "Pipeline guard
 system" section for how staleness is now caught automatically instead of silently.
 
 - ✅ Stage 1a/1b: `build_flat_works.py` — flat_works/corpus_references, recoded schema
@@ -147,6 +156,25 @@ auto-skips whatever is already fresh):
 Append `--yes`/`-y` to any of them to skip the confirmation prompt on an expensive stale
 rebuild (safe for unattended/background runs). Run `.venv/bin/python
 pipeline/pipeline_status.py` any time to see what's fresh/stale without rebuilding anything.
+
+## LaTeX (NewERA)
+British English: `\usepackage[british]{babel}` in `main.tex` (so also `main_blind.tex`) and
+`title_page.tex`. Spell/grammar check is LTeX+ only (neo-ltex removed), `en-GB`; the shared word
+list for all projects is `~/.config/ltex/ltex.dictionary.en-GB.txt`, loaded from VS Code user
+settings, and "Add to dictionary" writes to user settings, not `.vscode/`.
+
+## TODO — NewERA revision (from a 2026-12-10 critique; local notes in
+`~/Documents/NewERA_socratic_review_2026-12-10.md`, not in the repo)
+- Drop the Go8 and committee-composition analysis (`tab_era2018_premium`, RQ3, abstract's last
+  result, two Discussion paragraphs, Conclusion, the audit implication, Go8 link in Earlier Rounds).
+- Characterise *v* first: unit-level uncertainty bands (bootstrap), and dependence on size,
+  collaboration and subfield breadth, including constructed networks with quality held fixed.
+- Then use *v* on ERA: rating vs log *v* + log FTE (FTE per rating rises ~1.3 per step); 4/5
+  discernibility; why only r_s 0.56 in citation disciplines.
+- Check the ERA 2018 committee guidelines for size-dependent information shown to committees.
+- Fix: intro says institutions gain from sources they "appear in" (equations: only being
+  referenced); Conclusion asks for ERA 2015 (already done); Go8 0.93 vs 0.92; REC coefficients
+  text vs table; N 536 vs 503 in regressions; ERA procedural facts uncited.
 
 ## TODO — next: spectral_analysis/
 - Compute top-k eigenvectors for small-gap fields (Arts 0.117, Business 0.091, Econ 0.149, Vet 0.110, Engineering 0.210, Maths 0.332)

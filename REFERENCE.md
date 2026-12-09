@@ -239,6 +239,16 @@ for `*.guard.json` files and re-checks each one's freshness right now. It also f
 WORKING/ outputs matching known pipeline naming patterns with no guard record at all
 ("unmanaged" — predates the system or was built by a script not yet wired up).
 
+**Moving WORKING/ between machines.** Copy with mtimes preserved (`rsync -rt`). Two things
+then make everything look stale even though nothing changed: `git pull`/checkout stamps code
+files with the checkout time (so every "script modified since build"), and guard records hold
+absolute input paths from the old machine (e.g. OpenAlex at `/home/lc/m/...` vs `/home/lc/s/...`).
+If the copied outputs are trusted, rewrite each `*.guard.json` in place: remap old input-path
+prefixes to the local ones (only where the remapped file exists), refresh each recorded script
+and input `mtime`/`size` to its current value, and leave missing inputs untouched so their
+outputs stay stale. This hides any genuine code change since the last build, so do it only
+straight after a sync. Done 2026-12-02 (see CHANGELOG.md).
+
 Pattern for adding a new guarded stage:
 ```python
 if guard.ensure_fresh(out_path, *input_paths, script=__file__,

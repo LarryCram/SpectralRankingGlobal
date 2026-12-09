@@ -4,6 +4,25 @@ Historical record of major recodes, incidents, and bug fixes. For current pipeli
 status and how to run things, see `CLAUDE.md`. For folder structure, schemas, and
 design/parameter reference, see `REFERENCE.md`.
 
+## 2026-12-10 — Machine sync, Python 3.14 venv, British English for NewERA
+
+- **WORKING moved to this machine** (2026-12-02): `SpectralRankingGlobal_WORKING_Oct26` rsynced
+  (145 GB, mtimes preserved) from the portable SSD to `/home/lc/s/`. 26 `el_{1..5}_*` AREA5
+  bloc/sensitivity edge lists were not on the SSD.
+- **venv rebuilt on Python 3.14**: the system upgrade removed 3.13, leaving `.venv` without a working
+  interpreter. Recreated and reinstalled `requirements.txt`; all tests pass.
+- **Guard records restamped** (commit `93f35a0`): after the pull every script looked newer than its
+  output and OpenAlex inputs were recorded under `/home/lc/m/`. All 410 records rewritten (paths
+  remapped to `/home/lc/s/`, mtimes/sizes refreshed); status went from 410 stale to 384 fresh / 26
+  stale (only the missing edge lists). Procedure in REFERENCE.md "Pipeline guard system".
+- **Git over SSH**: `origin` now `git@github.com:LarryCram/SpectralRankingGlobal.git`; global
+  `url."git@github.com:".insteadOf "https://github.com/"`.
+- **NewERA in British English**: `babel` `british` added to `main.tex` and `title_page.tex`; US
+  spellings that had crept into the introduction (judgment, Panelists) reverted. LTeX+ enabled for
+  the workspace in `en-GB`; neo-ltex uninstalled; shared dictionary at `~/.config/ltex/`.
+- **NewERA critique**: plan to drop the Go8/committee analysis and characterise *v*'s uncertainty
+  and size dependence before using it on ERA — see the CLAUDE.md TODO.
+
 ## 2026-11-29 — NewERA retargeted to Research Evaluation; Antigravity clone retired
 
 - **NewERA → Research Evaluation (OUP)**:
