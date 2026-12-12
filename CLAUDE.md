@@ -160,6 +160,11 @@ pipeline/pipeline_status.py` any time to see what's fresh/stale without rebuildi
 ## LaTeX (NewERA)
 The papers (NewERA, enclaves, PrestigeEsteem, Researchers) moved on 2026-12-12 to the Papers repo (LarryCram/Papers): `new-era/`, `enclaves/`,
 `prestige-esteem/`, `researchers-spectral/`. Scripts here write into them through `PAPERS_DIR`.
+Exports: scripts that write a paper's figures, tables and numbers write only into its `generated/`
+folder, through `exports/provenance.py` (`generated_dir(paper)`; `record(paper, inputs)` adds the run
+to `generated/PROVENANCE.yaml` with this repo's commit). NewERA's are `exports/new_era/`
+(`era2018_analysis.py` [--round 2012|2015], `era2018_figures.py`, `era_rounds.py`); Researchers' is
+`researchers/compare_stanford.py`. Each paper's `sources.yaml` lists its export commands.
 British English: `\usepackage[british]{babel}` in `main.tex` (so also `main_blind.tex`) and
 `title_page.tex`. Spell/grammar check is LTeX+ only (neo-ltex removed), `en-GB`; the shared word
 list for all projects is `~/.config/ltex/ltex.dictionary.en-GB.txt`, loaded from VS Code user

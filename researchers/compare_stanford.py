@@ -1,13 +1,14 @@
 """
 compare_stanford.py — R6: single source of every number, table and figure in
-the paper Papers/researchers-spectral (PAPERS_DIR, default ~/Projects/Papers).
+the paper's generated/ folder, Papers/researchers-spectral/generated/ (PAPERS_DIR,
+default ~/Projects/Papers), recorded in its PROVENANCE.yaml.
 
 Reads
   WORKING/researchers/author_v_{ymin}_{ymax}_baseline.parquet
   WORKING/researchers/author_volume_{ymin}_{ymax}.parquet
   WORKING/researchers/stanford_oa_match.parquet
   WORKING/researchers/stanford/stanford_{career,singleyr}.parquet (+ thresholds)
-Writes (Papers/researchers-spectral/)
+Writes (Papers/researchers-spectral/generated/)
   researchers_numbers.json, numbers.tex (\newcommand macros)
   tables/tab_*.tex, figures/fig_*.pdf
 
@@ -21,7 +22,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -37,8 +37,9 @@ import matplotlib.pyplot as plt  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from researchers.common import MIN_WORKS, ROOT, add_path_args, resolve_paths  # noqa: E402
+from exports.provenance import generated_dir, record  # noqa: E402
 
-TEX = Path(os.environ.get("PAPERS_DIR", Path.home() / "Projects" / "Papers")) / 'researchers-spectral'
+TEX = generated_dir('researchers-spectral')
 SEED = 20260
 TOP = 0.02
 
@@ -344,6 +345,7 @@ def main() -> None:
     write_macros(clean, TEX / 'numbers.tex')
     agr.to_csv(TEX / 'tables' / 'agreement.csv', index=False)
     fdf.to_csv(TEX / 'tables' / 'fields.csv', index=False)
+    record('researchers-spectral', {'working': p.working, 'openalex': p.openalex, 'years': f'{p.year_min}-{p.year_max}'})
     for k, v in clean.items():
         print(f'  {k:28s} {v}')
 
