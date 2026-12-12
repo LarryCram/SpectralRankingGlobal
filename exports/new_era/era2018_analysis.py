@@ -77,8 +77,11 @@ def load_outcomes(outcomes_dir: Path, round_: int = 2018) -> pd.DataFrame:
 
 
 def load_emulation(working: Path, era_subdir: str = "era2018") -> pd.DataFrame:
-    f = sorted((working / era_subdir / "hep_reports").glob("era20[0-9][0-9]*_au_hep_spectral_rankings.parquet"))[0]
-    h = pd.read_parquet(f)
+    d = working / era_subdir / "hep_reports"
+    pq = sorted(d.glob("era20[0-9][0-9]*_au_hep_spectral_rankings.parquet"))
+    # older runs (the Jul26 snapshot's, used for the snapshot comparison) kept only the CSV
+    h = pd.read_parquet(pq[0]) if pq else pd.read_csv(
+        sorted(d.glob("era20[0-9][0-9]*_au_hep_spectral_rankings.csv"))[0], dtype={"for_code": str})
     return h.rename(columns={"hep_short_name": "hep", "for_code": "code"})[
         ["hep", "code", "for_level", "v", "a_p", "rank_v_global"]]
 
@@ -381,13 +384,6 @@ Mode & UoEs & $\log_{10} v$ & Go8 & REC member \\
                 "rs": float(spearmanr(x.v_x, x.v_y)[0]),
                 "rs_within": float(spearmanr(x.groupby("code").v_x.rank(pct=True),
                                              x.groupby("code").v_y.rank(pct=True))[0])}
-    else:
-        # The other snapshot's working folder may be gone (Jul26's was deleted after the paper
-        # quoted its comparison): keep the comparison from the last run that had it, marked as such.
-        prev = out_root / f"{era}_numbers.json"
-        old = json.loads(prev.read_text()).get("snapshot_comparison") if prev.exists() else None
-        if old:
-            num["snapshot_comparison"] = {**old, "carried_over": True}
 
     make_figure(div, figures / "fig_era2018_v_by_rating.pdf")
 
