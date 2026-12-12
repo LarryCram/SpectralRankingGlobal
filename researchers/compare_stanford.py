@@ -1,13 +1,13 @@
 """
 compare_stanford.py — R6: single source of every number, table and figure in
-latex/Researchers.
+the paper Papers/researchers-spectral (PAPERS_DIR, default ~/Projects/Papers).
 
 Reads
   WORKING/researchers/author_v_{ymin}_{ymax}_baseline.parquet
   WORKING/researchers/author_volume_{ymin}_{ymax}.parquet
   WORKING/researchers/stanford_oa_match.parquet
   WORKING/researchers/stanford/stanford_{career,singleyr}.parquet (+ thresholds)
-Writes (latex/Researchers/)
+Writes (Papers/researchers-spectral/)
   researchers_numbers.json, numbers.tex (\newcommand macros)
   tables/tab_*.tex, figures/fig_*.pdf
 
@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -37,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from researchers.common import MIN_WORKS, ROOT, add_path_args, resolve_paths  # noqa: E402
 
-TEX = ROOT / 'latex' / 'Researchers'
+TEX = Path(os.environ.get("PAPERS_DIR", Path.home() / "Projects" / "Papers")) / 'researchers-spectral'
 SEED = 20260
 TOP = 0.02
 
