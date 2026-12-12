@@ -48,7 +48,7 @@ def shapley_lmg(y_col, x_cols, data):
     return lmg, tot_r2
 
 def main():
-    csv_path = Path("/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/era2018/hep_reports/era2018_committee_representation_test.csv")
+    csv_path = Path("/home/lc/working/SpectralRankingGlobal/oct26/era2018/hep_reports/era2018_committee_representation_test.csv")
     df = pd.read_csv(csv_path)
 
     # -------------------------------------------------------------
@@ -229,7 +229,7 @@ def main():
 
     # Save summary dataframe
     df_res = pd.DataFrame(results_table)
-    out_summary = Path("/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/era2018/hep_reports/era2018_committee_attribution_summary.csv")
+    out_summary = Path("/home/lc/working/SpectralRankingGlobal/oct26/era2018/hep_reports/era2018_committee_attribution_summary.csv")
     df_res.to_csv(out_summary, index=False)
     print(f"\nSummary table saved to {out_summary}")
 

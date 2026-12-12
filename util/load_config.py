@@ -28,6 +28,7 @@ class Paths:
     data:         Path
     parquet:      Path
     xpac:         bool = False
+    snapshot:     str  = ''
 
 
 def oa_glob(openalex: Path, table: str) -> str:
@@ -51,15 +52,32 @@ def oa_is_compact(openalex: Path) -> bool:
 def load_config(config_path: Path = _CONFIG_PATH) -> Paths:
     with open(config_path) as f:
         cfg = yaml.safe_load(f)
-    project_root = Path(cfg['PROJECT_ROOT'])
-    working      = Path(cfg['WORKING'])
+    project_root = Path(cfg['PROJECT_ROOT']).expanduser()
+    # SNAPSHOT (e.g. oct26) names the OpenAlex snapshot the project's outputs come
+    # from; WORKING and OPENALEX follow from it unless given explicitly.
+    snapshot     = str(cfg.get('SNAPSHOT', '') or '')
+    working_root = Path(cfg.get('WORKING_ROOT', '~/working')).expanduser()
+    openalex_root = Path(cfg.get('OPENALEX_ROOT', '~/data/openalex')).expanduser()
+    if 'WORKING' in cfg:
+        working = Path(cfg['WORKING']).expanduser()
+    elif snapshot:
+        working = working_root / project_root.name / snapshot
+    else:
+        raise KeyError('config.yaml needs WORKING or SNAPSHOT')
+    if 'OPENALEX' in cfg:
+        openalex = Path(cfg['OPENALEX']).expanduser()
+    elif snapshot:
+        openalex = openalex_root / snapshot / 'parquet_converted'
+    else:
+        raise KeyError('config.yaml needs OPENALEX or SNAPSHOT')
     return Paths(
         project_root = project_root,
         working      = working,
-        openalex     = Path(cfg['OPENALEX']),
+        openalex     = openalex,
         data         = project_root / 'data',
         parquet      = working / 'parquet',
         xpac         = bool(cfg.get('XPAC', False)),
+        snapshot     = snapshot,
     )
 
 

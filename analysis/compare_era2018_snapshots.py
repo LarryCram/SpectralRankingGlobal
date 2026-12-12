@@ -10,8 +10,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-JUL_REPORT = Path("/home/lc/s/SpectralRankingGlobal_WORKING_jul26/era2018/hep_reports/era2018_au_hep_spectral_rankings.parquet")
-OCT_REPORT = Path("/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/era2018/hep_reports/era2018_au_hep_spectral_rankings.parquet")
+JUL_REPORT = Path("/home/lc/working/SpectralRankingGlobal/jul26/era2018/hep_reports/era2018_au_hep_spectral_rankings.parquet")
+OCT_REPORT = Path("/home/lc/working/SpectralRankingGlobal/oct26/era2018/hep_reports/era2018_au_hep_spectral_rankings.parquet")
 OUTCOMES_FILE = Path(__file__).parent.parent / "data/era2018_outcomes.xlsx"
 KEYS_FILE = Path(__file__).parent.parent / "data/HEP_concordances.xlsx"
 

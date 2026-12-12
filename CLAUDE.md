@@ -25,13 +25,13 @@ SSH globally, so the install needs the GitHub SSH key.
 `.venv/bin/pytest` (521 tests).
 
 ## Machine-specific config
-`config.yaml` (gitignored) — keys: `PROJECT_ROOT`, `WORKING`, `OPENALEX`, `XPAC`.
-Current snapshot (since 2026-11-28): **Oct26** — `WORKING=/home/lc/s/SpectralRankingGlobal_WORKING_Oct26`,
-`OPENALEX=/home/lc/m/openalex_oct26/parquet_converted` on the build machine; on this machine
-OpenAlex is at `/home/lc/s/openalex_oct26/parquet_converted` (WORKING was rsynced from the
-portable SSD on 2026-12-02). Oct26 keeps partitioned OpenAlex tables under
+`config.yaml` (gitignored) — keys: `PROJECT_ROOT`, `SNAPSHOT`, `XPAC`, and optionally `WORKING`/`OPENALEX`.
+`SNAPSHOT` (since 2026-11-28 **oct26**) names the OpenAlex snapshot the outputs come from: `WORKING` defaults to
+`~/working/SpectralRankingGlobal/<SNAPSHOT>` and `OPENALEX` to `~/data/openalex/<SNAPSHOT>/parquet_converted`
+(`~/working` is a symlink to `/media/m-drive/projects_working`; `~/data/openalex/<snapshot>` are symlinks to
+wherever each snapshot is kept; layout set up 2026-12-12). Oct26 keeps partitioned OpenAlex tables under
 `compact/`; use `util.oa_glob(openalex, table)` rather than building `{openalex}/{table}` paths.
-jul26 WORKING is kept read-only for snapshot comparisons (`compare_*` scripts).
+jul26 WORKING (`~/working/SpectralRankingGlobal/jul26`, the ERA 2018 run only) is kept read-only for snapshot comparisons (`compare_*` scripts).
 Read via `util.load_config()` → `Paths`. Never inline yaml loading.
 
 ## Pipeline status — window 2020_2024

@@ -10,12 +10,12 @@
   ],
   "inputs": [
     {
-      "path": "/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/enclave_hcw_2020_2024_baseline.parquet",
+      "path": "/home/lc/working/SpectralRankingGlobal/oct26/enclave_hcw_2020_2024_baseline.parquet",
       "mtime": 1795823206.42,
       "size": 42031147
     },
     {
-      "path": "/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/hcw_authorships.parquet",
+      "path": "/home/lc/working/SpectralRankingGlobal/oct26/hcw_authorships.parquet",
       "mtime": 1795823048.53,
       "size": 21668735
     }

@@ -11,7 +11,7 @@ Writes:
 
 Usage:
   .venv/bin/python researchers/merge_stanford_v.py \
-      --working /home/lc/s/SpectralRankingGlobal_WORKING_Oct26
+      --working /home/lc/working/SpectralRankingGlobal/oct26
 """
 
 from __future__ import annotations

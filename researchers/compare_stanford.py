@@ -14,8 +14,8 @@ Writes (Papers/researchers-spectral/generated/)
 
 Usage:
   .venv/bin/python researchers/compare_stanford.py \
-      --working /home/lc/s/SpectralRankingGlobal_WORKING_Oct26 \
-      --openalex /home/lc/m/openalex_oct26/parquet_converted
+      --working /home/lc/working/SpectralRankingGlobal/oct26 \
+      --openalex /home/lc/data/openalex/oct26/parquet_converted
 """
 
 from __future__ import annotations

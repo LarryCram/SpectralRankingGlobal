@@ -10,22 +10,22 @@
   ],
   "inputs": [
     {
-      "path": "/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/enclave_nmf_2020_2024_baseline.parquet",
+      "path": "/home/lc/working/SpectralRankingGlobal/oct26/enclave_nmf_2020_2024_baseline.parquet",
       "mtime": 1795823215.04,
       "size": 418549
     },
     {
-      "path": "/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/enclave_hcw_2020_2024_baseline.parquet",
+      "path": "/home/lc/working/SpectralRankingGlobal/oct26/enclave_hcw_2020_2024_baseline.parquet",
       "mtime": 1795823206.42,
       "size": 42031147
     },
     {
-      "path": "/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/work_v_2020_2024_baseline.parquet",
+      "path": "/home/lc/working/SpectralRankingGlobal/oct26/work_v_2020_2024_baseline.parquet",
       "mtime": 1795822999.88,
       "size": 1446464045
     },
     {
-      "path": "/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/corpus_references_2000_2025.parquet",
+      "path": "/home/lc/working/SpectralRankingGlobal/oct26/corpus_references_2000_2025.parquet",
       "mtime": 1795818914.61,
       "size": 7941201985
     }

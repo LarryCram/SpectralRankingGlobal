@@ -159,8 +159,8 @@ def analyze_snapshot(df, label):
     }
 
 def main():
-    jul_path = Path("/home/lc/s/SpectralRankingGlobal_WORKING_jul26/era2018/hep_reports/era2018_committee_representation_test.csv")
-    oct_path = Path("/home/lc/s/SpectralRankingGlobal_WORKING_Oct26/era2018/hep_reports/era2018_committee_representation_test.csv")
+    jul_path = Path("/home/lc/working/SpectralRankingGlobal/jul26/era2018/hep_reports/era2018_committee_representation_test.csv")
+    oct_path = Path("/home/lc/working/SpectralRankingGlobal/oct26/era2018/hep_reports/era2018_committee_representation_test.csv")
     
     df_jul = pd.read_csv(jul_path)
     df_oct = pd.read_csv(oct_path)

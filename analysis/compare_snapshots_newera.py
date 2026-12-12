@@ -12,8 +12,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from util.areas import AREAS, ALL_AREAS
 
-JUL_DIR = Path("/home/lc/s/SpectralRankingGlobal_WORKING_jul26")
-OCT_DIR = Path("/home/lc/s/SpectralRankingGlobal_WORKING_Oct26")
+JUL_DIR = Path("/home/lc/working/SpectralRankingGlobal/jul26")
+OCT_DIR = Path("/home/lc/working/SpectralRankingGlobal/oct26")
 DATA_DIR = Path(__file__).parent.parent / "data"
 
 con = duckdb.connect()
